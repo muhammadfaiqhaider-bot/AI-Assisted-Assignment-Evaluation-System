@@ -19,3 +19,14 @@
 - An architecture review was performed in the current ChatGPT conversation and recorded in `AI_VALIDATION.md`. This was not a separate fresh AI workspace. If the instructor explicitly requires a fresh independent workspace, the group must still run that separate exercise and attach genuine screenshots/exports.
 - Compare the PRD traceability mapping with the original client-validated PRD and actual TA feedback notes before final submission.
 - Review the instructor's exact submission instructions and ensure all required evidence is included.
+
+## Development planning and evidence
+
+- `plan.md` — living vertical-slice development plan and initial roadmap.
+- `plan-history/plan-v01.md` — initial pre-S01 plan snapshot; retain it as a
+  historical record and create a new versioned snapshot for meaningful plan
+  changes.
+- `workflow-evidence.md` — reusable AI-native workflow evidence template,
+  with an unfilled S01 record.
+- `testing-evidence.md` — reusable test record and proposed, not-run S01
+  cases.
