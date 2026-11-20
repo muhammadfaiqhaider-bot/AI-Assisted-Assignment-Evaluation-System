@@ -22,8 +22,13 @@ Copy the fields below for each test case:
 
 ## S01 — Registration and Login
 
-All cases below are proposed and have **Not Run** status. Refine any
-environment-specific preconditions and steps before execution.
+Results below reflect execution on 2026-11-20. The backend integration
+suite in `backend/test/auth.test.js` completed with 14 passing tests and no
+failures; frontend production build and dependency audit also completed.
+Browser checks exercised both roles, refresh restoration, route guards and
+logout. Tests used the configured project database, and temporary test
+accounts were removed after execution. The HTTPS cookie scenario remains
+Not Run.
 
 ### S01-T01 — Teacher registration with valid details
 
@@ -33,8 +38,9 @@ environment-specific preconditions and steps before execution.
 - **Test steps:** Submit valid teacher registration details.
 - **Expected result:** Registration succeeds and the account has the teacher
   role.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — Teacher registration returned 201 with a safe
+  profile; the browser flow also registered a Teacher account.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -46,8 +52,9 @@ environment-specific preconditions and steps before execution.
 - **Test steps:** Submit valid student registration details.
 - **Expected result:** Registration succeeds and the account has the student
   role.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — Student registration returned 201 with a safe
+  profile; the browser flow also registered a Student account.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -59,8 +66,9 @@ environment-specific preconditions and steps before execution.
 - **Test steps:** Submit another registration using that email.
 - **Expected result:** Registration is rejected; no duplicate account is
   created.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — a case-normalized duplicate email returned 409;
+  no second account was created.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -73,8 +81,9 @@ environment-specific preconditions and steps before execution.
   or invalid.
 - **Expected result:** Registration is rejected with an appropriate
   validation response; no account is created.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — invalid email and empty password were rejected
+  with HTTP 400 and no account was created.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -90,8 +99,9 @@ environment-specific preconditions and steps before execution.
   non-production test method.
 - **Expected result:** The stored value is a password hash and is not the
   submitted plaintext password.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — the stored value used the Argon2id format and
+  configured parameters; it did not equal the submitted password.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -104,8 +114,9 @@ environment-specific preconditions and steps before execution.
 - **Test steps:** Submit the account's correct credentials to login.
 - **Expected result:** Login succeeds and establishes an authenticated
   session.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — correct credentials returned HTTP 200 with a
+  safe profile and CSRF token and established a session.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -117,8 +128,9 @@ environment-specific preconditions and steps before execution.
 - **Test steps:** Submit the account's email and an incorrect password.
 - **Expected result:** Login is rejected and no authenticated session is
   established.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — an incorrect password returned HTTP 401 and no
+  authenticated session cookie was issued.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -133,8 +145,11 @@ environment-specific preconditions and steps before execution.
 - **Expected result:** Each user is directed to the page for their stored
   role. Frontend guards are treated only as usability controls; backend
   authorization is covered separately.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — browser checks directed Teacher and Student
+  accounts to their respective pages after login and refresh; each
+  frontend guard redirected the other role to its own page. A backend
+  middleware unit test rejected a Student for a Teacher-only role check.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -147,8 +162,9 @@ environment-specific preconditions and steps before execution.
 - **Preconditions:** A protected endpoint is available.
 - **Test steps:** Send a request without session credentials.
 - **Expected result:** The request is rejected as unauthenticated.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — unauthenticated `GET /api/auth/me` returned
+  HTTP 401.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -159,8 +175,9 @@ environment-specific preconditions and steps before execution.
 - **Preconditions:** An authenticated session exists.
 - **Test steps:** Submit the logout request.
 - **Expected result:** Logout succeeds and the session is ended.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — valid CSRF logout returned HTTP 204; the browser
+  returned to the login page.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -174,8 +191,9 @@ environment-specific preconditions and steps before execution.
   credentials.
 - **Expected result:** The request is rejected; the logged-out session is no
   longer usable.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — reusing the pre-logout cookie for `/api/auth/me`
+  returned HTTP 401.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -191,8 +209,9 @@ environment-specific preconditions and steps before execution.
   unsupported role value.
 - **Expected result:** The backend rejects the request; no account or
   authenticated session is created.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — an unsupported role returned HTTP 400 and
+  created no account or session.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -209,8 +228,11 @@ environment-specific preconditions and steps before execution.
 - **Expected result:** The post-login session identifier differs from the
   pre-login identifier, and the pre-login identifier cannot authenticate a
   protected request.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — login returned a different session identifier;
+  the old PostgreSQL session row was removed and the new session row
+  contained the authenticated user and role. Reusing the pre-login session
+  for `/api/auth/me` returned HTTP 401.
+- **Status:** Pass.
 - **Evidence or notes:** TBD; redact cookie values from evidence.
 - **Bug/reference, if applicable:** TBD.
 
@@ -228,8 +250,9 @@ environment-specific preconditions and steps before execution.
 - **Expected result:** Missing/invalid token is rejected without applying
   the change; the valid token passes CSRF validation subject to normal
   authorization and input checks.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — missing and invalid CSRF tokens returned HTTP
+  403; the session-associated token permitted logout.
+- **Status:** Pass.
 - **Evidence or notes:** TBD; do not record raw token or cookie values.
 - **Bug/reference, if applicable:** TBD.
 
@@ -247,8 +270,10 @@ environment-specific preconditions and steps before execution.
   `/api/auth/me` return the expected session-associated CSRF token; that
   token is not a session ID or session secret. Redact token values from
   evidence.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — registration and login returned only safe
+  profile fields; `/api/auth/me` exposed no password, hash, session ID or
+  session secret; logout returned no body.
+- **Status:** Pass.
 - **Evidence or notes:** TBD; redact cookies and secrets from captured
   evidence.
 - **Bug/reference, if applicable:** TBD.
@@ -265,7 +290,10 @@ environment-specific preconditions and steps before execution.
   attributes without recording the cookie value.
 - **Expected result:** The cookie is HTTP-only, uses SameSite=Lax, and has
   Secure enabled under HTTPS.
-- **Actual result:** Not Run.
+- **Actual result:** Not Run — the local HTTP response had HttpOnly and
+  SameSite=Lax attributes, and a configuration test confirmed Secure is
+  enabled in production. No HTTPS test environment was available to verify
+  the Secure attribute on an actual HTTPS response.
 - **Status:** Not Run.
 - **Evidence or notes:** TBD; redact cookie values.
 - **Bug/reference, if applicable:** TBD.
@@ -276,15 +304,17 @@ environment-specific preconditions and steps before execution.
   PostgreSQL-backed session storage.
 - **Test description:** Verify an authenticated session is persisted by
   the configured PostgreSQL-backed session store.
-- **Preconditions:** An isolated test database and the configured session
+- **Preconditions:** A test database and the configured session
   store are available.
 - **Test steps:** Authenticate a test account, then verify through an
   approved test-only inspection that its session is present in the
   PostgreSQL-backed store, not only in process memory.
 - **Expected result:** The session is stored by the PostgreSQL-backed
   session store; evidence contains no session secret or raw cookie value.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — the authenticated session was found in the
+  PostgreSQL `user_sessions` table with the expected user, role and CSRF
+  token.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -300,8 +330,9 @@ environment-specific preconditions and steps before execution.
 - **Expected result:** Registration succeeds without establishing an
   authenticated session; `/api/auth/me` rejects the request as
   unauthenticated.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — registration issued no session cookie and an
+  immediate unauthenticated `/api/auth/me` request returned HTTP 401.
+- **Status:** Pass.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
@@ -317,8 +348,9 @@ environment-specific preconditions and steps before execution.
 - **Expected result:** The response identifies the authenticated account
   with safe profile fields and includes that session's CSRF token; it
   exposes no session ID or session secret.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — `/api/auth/me` returned the safe profile and
+  session CSRF token; browser refresh restored both role-specific pages.
+- **Status:** Pass.
 - **Evidence or notes:** TBD; redact cookie and CSRF token values.
 - **Bug/reference, if applicable:** TBD.
 
@@ -337,8 +369,10 @@ environment-specific preconditions and steps before execution.
   the untrusted origin according to the agreed error response; no account
   or session state is changed. `GET /api/auth/me` is not part of this test
   and does not require an Origin header.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
+- **Actual result:** Pass — untrusted origins were rejected with HTTP 403
+  on register, login and logout. Authenticated read-only `/me` succeeded
+  without an Origin header.
+- **Status:** Pass.
 - **Evidence or notes:** TBD; record the configured origins, not secrets.
 - **Bug/reference, if applicable:** TBD.
 

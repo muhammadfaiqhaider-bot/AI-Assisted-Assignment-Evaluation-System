@@ -34,11 +34,10 @@ use **TBD** until information is available.
 
 ## S01 — Registration and Login
 
-This planning record is updated before S01 implementation. No
-implementation, AI implementation iteration, implementation review,
-test result or integration is being claimed.
+This record documents the S01 implementation. Human implementation review
+is pending; the slice is not accepted or integrated.
 
-- **Date:** TBD — implementation date
+- **Date:** 2026-11-20
 - **Responsible group member / slice owner:** Muhammad Faiq Haider.
 - **Requirements and project context reviewed:** [PRD.md](./PRD.md), [architecture.md](./architecture.md), [ADRs.md](./ADRs.md) (especially ADR-004), [AGENTS.md](./AGENTS.md), [plan.md](./plan.md), this workflow-evidence file, and [testing-evidence.md](./testing-evidence.md).
 - **Refined acceptance criteria:** [plan.md, S01 acceptance criteria and confirmed API contract](./plan.md#s01--registration-and-login).
@@ -71,19 +70,37 @@ test result or integration is being claimed.
      S01 until a suitable role-protected backend endpoint exists.
   3. Update the living plan to v04 and preserve it as a new snapshot without
      changing earlier plan snapshots.
-- **AI tool used for implementation:** TBD.
-- **AI task/prompt reference:** TBD
-- **Important implementation iterations:** TBD — implementation has not
-  started.
-- **AI output accepted, revised or rejected:** TBD — no implementation
-  output to review.
-- **Human reviewer's implementation decision and reasoning:** TBD — no
-  implementation review has occurred.
-- **Tests performed:** TBD — not run; proposed cases remain Not Run.
-- **Major issues discovered:** TBD
-- **How those issues were resolved:** TBD
-- **Plan version for S01:** v04 current planning baseline; confirm the
-  version used when S01 implementation begins.
-- **Integration and Git commit/PR reference:** TBD — no integration or
-  commit/PR has occurred.
-- **Final slice status:** Not Started
+- **AI tool used for implementation:** AI assistant using Copilot SDK in
+  VS Code.
+- **AI task/prompt reference:** Current S01 implementation request in this
+  Copilot session; no external issue or pull request reference.
+- **Important implementation iterations:** Added the S01 API, PostgreSQL
+  schema/session storage, auth middleware and React flows. A browser check
+  exposed a missing React JSX transform; added the official Vite React
+  plugin and reran the browser checks. Dependency audit identified a
+  React Router advisory; upgraded to the audited React Router 7 release.
+- **AI output accepted, revised or rejected:** Revised during implementation
+  to address the JSX runtime issue and dependency advisory. Human acceptance
+  of the implementation is pending.
+- **Human reviewer's implementation decision and reasoning:** Pending — no
+  implementation review has occurred; awaiting the human review.
+- **Tests performed:** `backend` `npm run migrate` completed;
+  `backend` `npm test` passed 14 tests; `frontend` `npm run build`
+  completed; `frontend` `npm audit` reported zero vulnerabilities.
+  Browser checks covered Teacher and Student registration/login, role
+  destinations, refresh restoration, frontend role guards and logout.
+  HTTPS cookie behavior was not exercised; see
+  [testing-evidence.md](./testing-evidence.md).
+- **Major issues discovered:** The initial browser check found the frontend
+  lacked a React JSX transform. Dependency audit also identified a
+  React Router advisory.
+- **How those issues were resolved:** Added `@vitejs/plugin-react`, reran
+  the frontend build and browser flows, and upgraded React Router to
+  version 7.18.6; a subsequent dependency audit reported zero
+  vulnerabilities.
+- **Plan version for S01:** v04 accepted planning baseline; its snapshot and
+  earlier history were preserved.
+- **Integration and Git commit/PR reference:** Not Started — no integration,
+  commit or pull request has occurred.
+- **Final slice status:** Implementation complete; human review pending.
+  S01 is not accepted or integrated.
