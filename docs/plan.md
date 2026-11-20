@@ -1,8 +1,8 @@
 # Development Plan
 
 **Project:** AI-Assisted Rubric-Based Assignment Evaluation System  
-**Plan version:** v03  
-**Position:** Initial roadmap, prepared before Slice 01 implementation
+**Plan version:** v04  
+**Position:** Confirmed Slice 01 planning baseline; prepared before Slice 01 implementation
 
 This is the living development plan. Statuses describe actual progress; a
 slice is not complete until implementation, verification and human review
@@ -121,7 +121,10 @@ remain **TBD** until confirmed by the group.
   14. CSRF protection uses a session-associated token returned after login
       and by `/api/auth/me`; the frontend sends it in `X-CSRF-Token` for
       authenticated state-changing requests.
-  15. Authentication endpoints validate request origins.
+  15. The state-changing authentication endpoints `POST /api/auth/register`,
+      `POST /api/auth/login` and `POST /api/auth/logout` validate the request
+      origin against the trusted-origin policy. Read-only
+      `GET /api/auth/me` does not require an Origin header.
   16. Unauthenticated requests to protected backend endpoints are rejected.
   17. The backend enforces Teacher and Student permissions using the stored
       role, not role or user-ID claims supplied with a request.
@@ -136,10 +139,12 @@ remain **TBD** until confirmed by the group.
   are set or cleared in response headers. Responses never expose passwords,
   password hashes, session IDs or session secrets. The session cookie is
   HTTP-only, uses SameSite=Lax for the intended same-site deployment, and
-  is Secure under HTTPS. Validate request origins on all authentication
-  endpoints. Endpoint behavior and required fields are confirmed; status
-  codes below are proposed conventions, and the error-body shape remains to
-  be finalized.
+  is Secure under HTTPS. Validate trusted origins on the state-changing
+  authentication endpoints `POST /api/auth/register`,
+  `POST /api/auth/login` and `POST /api/auth/logout`; read-only
+  `GET /api/auth/me` does not require an Origin header. Endpoint behavior
+  and required fields are confirmed; status codes below are proposed
+  conventions, and the error-body shape remains to be finalized.
   - `POST /api/auth/register` — Public; creates a Teacher or Student
     account. Request fields: `email`, `password`, and `role` (`Teacher` or
     `Student`); the backend validates the role and does not accept `userId`.
@@ -158,8 +163,8 @@ remain **TBD** until confirmed by the group.
   - `GET /api/auth/me` — Requires a valid authenticated session and has no
     request body. It restores authentication state after a frontend refresh.
     Return `200` with the safe `user` object and session-associated
-    `csrfToken`. Return `401` if no valid session exists and `403` for an
-    invalid origin. This read-only request does not require the CSRF header.
+    `csrfToken`. Return `401` if no valid session exists. This read-only
+    request does not require an Origin header or the CSRF header.
   - `POST /api/auth/logout` — Requires an authenticated session, valid
     origin and `X-CSRF-Token` header. No request body is required. Return
     `204` after destroying the server-side session and clearing the cookie.
@@ -178,10 +183,12 @@ remain **TBD** until confirmed by the group.
 - **Testing approach:** Use the proposed S01 cases in
   [testing-evidence.md](./testing-evidence.md): backend registration and
   login validation, password storage and response inspection, session
-  lifecycle and cookie behavior, CSRF, unauthenticated and wrong-role
-  requests, and frontend role routing. Run applicable unit, API/integration
-  and frontend tests once implementation exists; all proposed cases remain
-  Not Run.
+  lifecycle and cookie behavior, CSRF, trusted-origin validation on
+  state-changing authentication endpoints, unauthenticated requests, and
+  frontend role routing. Role-tampering and unauthorized-role tests are
+  retained as later-slice proposals until a suitable role-protected backend
+  endpoint exists. Run applicable unit, API/integration and frontend tests
+  once implementation exists; all proposed cases remain Not Run.
 - **HITL/AFK decision:** HITL.
 - **Reason for HITL:** Authentication and session management are
   security-sensitive and require human inspection and approval.
@@ -322,9 +329,10 @@ remain **TBD** until confirmed by the group.
 ## Plan history
 
 The original initial snapshot remains
-[plan-v01.md](./plan-history/plan-v01.md), and the previous pre-implementation
-refinement remains [plan-v02.md](./plan-history/plan-v02.md). This confirmed
-S01 plan is recorded in [plan-v03.md](./plan-history/plan-v03.md). Keep all
-versioned snapshots as historical records; do not overwrite an existing
+[plan-v01.md](./plan-history/plan-v01.md), the prior refinements remain
+[plan-v02.md](./plan-history/plan-v02.md) and
+[plan-v03.md](./plan-history/plan-v03.md), and this human-reviewed S01
+refinement is recorded in [plan-v04.md](./plan-history/plan-v04.md). Keep
+all versioned snapshots as historical records; do not overwrite an existing
 snapshot. For a meaningful future plan change, create a new versioned
 snapshot and keep this file as the latest living plan.

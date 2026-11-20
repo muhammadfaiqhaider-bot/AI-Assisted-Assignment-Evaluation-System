@@ -50,7 +50,10 @@ test result or integration is being claimed.
   PostgreSQL-backed storage. Cookies are HTTP-only, SameSite=Lax and Secure
   under HTTPS. Return a session-associated CSRF token after login and from
   `/api/auth/me`; send it in `X-CSRF-Token` for authenticated
-  state-changing requests and validate origins on authentication endpoints.
+  state-changing requests. Validate trusted origins on the state-changing
+  `POST /api/auth/register`, `POST /api/auth/login` and
+  `POST /api/auth/logout` endpoints; `GET /api/auth/me` does not require an
+  Origin header.
   Backend authorization uses authenticated identity and the stored role,
   never client-supplied user IDs or role claims. API responses exclude
   passwords, password hashes, session IDs and session secrets. React
@@ -59,6 +62,15 @@ test result or integration is being claimed.
 - **AI workflow mode:** HITL.
 - **Reason for choosing the mode:** Authentication and session management
   are security-sensitive and require human inspection and approval.
+- **Human review of previous documentation revision:** Revise. Requested
+  corrections:
+  1. Require trusted-origin validation only on state-changing authentication
+     endpoints; do not require an Origin header for read-only
+     `GET /api/auth/me`.
+  2. Move role/user-ID tampering and unauthorized-role test proposals out of
+     S01 until a suitable role-protected backend endpoint exists.
+  3. Update the living plan to v04 and preserve it as a new snapshot without
+     changing earlier plan snapshots.
 - **AI tool used for implementation:** TBD.
 - **AI task/prompt reference:** TBD
 - **Important implementation iterations:** TBD — implementation has not
@@ -70,8 +82,8 @@ test result or integration is being claimed.
 - **Tests performed:** TBD — not run; proposed cases remain Not Run.
 - **Major issues discovered:** TBD
 - **How those issues were resolved:** TBD
-- **Plan version for S01:** v03; confirm the version used when S01
-  implementation begins.
+- **Plan version for S01:** v04 current planning baseline; confirm the
+  version used when S01 implementation begins.
 - **Integration and Git commit/PR reference:** TBD — no integration or
   commit/PR has occurred.
 - **Final slice status:** Not Started

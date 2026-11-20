@@ -196,25 +196,6 @@ environment-specific preconditions and steps before execution.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
-### S01-T13 — Reject client-side role and user-ID tampering
-
-- **Requirement being tested:** FR-01 — The backend uses stored identity
-  and role for authorization.
-- **Test description:** Attempt to change the effective role or identity
-  by adding or altering role/user-ID fields in a request.
-- **Preconditions:** A Student test account and a backend operation that
-  requires Teacher authorization are available.
-- **Test steps:** Authenticate as the Student and submit the
-  teacher-protected request with tampered `role` and/or `userId` fields
-  claiming Teacher access.
-- **Expected result:** The backend does not grant additional access based
-  on those fields; authorization uses the authenticated account's stored
-  role and identity.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
-- **Evidence or notes:** TBD.
-- **Bug/reference, if applicable:** TBD.
-
 ### S01-T14 — Regenerate session identifier after login
 
 - **Requirement being tested:** ADR-004 — Session regeneration after login.
@@ -231,23 +212,6 @@ environment-specific preconditions and steps before execution.
 - **Actual result:** Not Run.
 - **Status:** Not Run.
 - **Evidence or notes:** TBD; redact cookie values from evidence.
-- **Bug/reference, if applicable:** TBD.
-
-### S01-T15 — Reject unauthorized role access at the backend
-
-- **Requirement being tested:** FR-01 / ADR-004 — Backend-enforced roles
-  and authorization.
-- **Test description:** Attempt to access a Teacher-only backend endpoint
-  as an authenticated Student.
-- **Preconditions:** Student and Teacher test accounts exist; a
-  Teacher-protected endpoint is available.
-- **Test steps:** Authenticate as Student and request the Teacher-only
-  endpoint without adding tampered role or user-ID fields.
-- **Expected result:** The backend rejects the request; frontend route
-  guards do not affect this authorization result.
-- **Actual result:** Not Run.
-- **Status:** Not Run.
-- **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
 ### S01-T16 — Enforce CSRF protection for cookie-authenticated changes
@@ -362,17 +326,64 @@ environment-specific preconditions and steps before execution.
 
 - **Requirement being tested:** Confirmed S01 origin-validation decision.
 - **Test description:** Verify authentication endpoints reject requests
-  from an untrusted origin.
+  from an untrusted origin on state-changing endpoints.
 - **Preconditions:** The test environment has a configured trusted origin,
   test accounts and an authenticated session for protected requests.
-- **Test steps:** Send requests to register, login, `/api/auth/me` and
-  logout with an untrusted origin; verify state-changing requests do not
-  create, authenticate or destroy accounts/sessions.
-- **Expected result:** Each authentication endpoint rejects the untrusted
-  origin according to the agreed error response; no unauthorized state
-  change occurs.
+- **Test steps:** Send requests to `POST /api/auth/register` and
+  `POST /api/auth/login` with an untrusted origin. Send
+  `POST /api/auth/logout` with an untrusted origin and a valid session and
+  CSRF token so the origin check is independently exercised.
+- **Expected result:** Each state-changing authentication endpoint rejects
+  the untrusted origin according to the agreed error response; no account
+  or session state is changed. `GET /api/auth/me` is not part of this test
+  and does not require an Origin header.
 - **Actual result:** Not Run.
 - **Status:** Not Run.
 - **Evidence or notes:** TBD; record the configured origins, not secrets.
+- **Bug/reference, if applicable:** TBD.
+
+## Later-slice proposed authorization tests
+
+These cases are not part of S01. Keep them **Not Run** until a later slice
+implements a suitable role-protected backend endpoint.
+
+### AUTH-LATER-T01 — Reject client-side role and user-ID tampering
+
+- **Slice ID:** TBD — first slice with a suitable role-protected backend
+  endpoint.
+- **Requirement being tested:** Backend authorization uses authenticated
+  identity and the stored role, not client-supplied claims.
+- **Test description:** Attempt to change the effective role or identity
+  by adding or altering role/user-ID fields in a request.
+- **Preconditions:** A Student test account and an operation requiring
+  Teacher authorization are available.
+- **Test steps:** Authenticate as the Student and submit the
+  teacher-protected request with tampered `role` and/or `userId` fields
+  claiming Teacher access.
+- **Expected result:** The backend does not grant additional access based
+  on those fields; authorization uses the authenticated account's stored
+  role and identity.
+- **Actual result:** Not Run.
+- **Status:** Not Run.
+- **Evidence or notes:** TBD.
+- **Bug/reference, if applicable:** TBD.
+
+### AUTH-LATER-T02 — Reject unauthorized role access at the backend
+
+- **Slice ID:** TBD — first slice with a suitable role-protected backend
+  endpoint.
+- **Requirement being tested:** FR-01 / ADR-004 — Backend-enforced roles
+  and authorization.
+- **Test description:** Attempt to access a Teacher-only backend endpoint
+  as an authenticated Student.
+- **Preconditions:** Student and Teacher test accounts exist; a
+  Teacher-protected endpoint is available.
+- **Test steps:** Authenticate as Student and request the Teacher-only
+  endpoint without adding tampered role or user-ID fields.
+- **Expected result:** The backend rejects the request; frontend route
+  guards do not affect this authorization result.
+- **Actual result:** Not Run.
+- **Status:** Not Run.
+- **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
