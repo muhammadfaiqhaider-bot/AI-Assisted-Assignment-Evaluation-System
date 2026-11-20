@@ -1,7 +1,7 @@
 # Development Plan
 
 **Project:** AI-Assisted Rubric-Based Assignment Evaluation System  
-**Plan version:** v02  
+**Plan version:** v03  
 **Position:** Initial roadmap, prepared before Slice 01 implementation
 
 This is the living development plan. Statuses describe actual progress; a
@@ -98,16 +98,17 @@ remain **TBD** until confirmed by the group.
   logout using server-side sessions, with backend-enforced role
   authorization and role-appropriate frontend access.
 - **Responsible member:** Muhammad Faiq Haider.
-- **Acceptance criteria (refined proposal):**
+- **Acceptance criteria (confirmed S01 baseline):**
   1. A user can register as Teacher.
   2. A user can register as Student.
   3. The backend validates all required registration and login fields.
   4. Registration with an already registered email is rejected.
   5. Roles other than Teacher and Student are rejected.
-  6. The backend validates the selected registration role and stores the
-     resulting role. It does not accept a client-supplied user ID or a
-     client-supplied role as proof of identity or authorization on later
-     requests.
+  6. During registration, `role` is treated as an untrusted requested
+     account type, strictly validated as Teacher or Student, and assigned
+     and stored by the backend. For subsequent authentication and
+     authorization, the backend uses the authenticated account and stored
+     role, never client-supplied user IDs or role claims.
   7. Passwords are hashed before database storage.
   8. Passwords and password hashes are never returned in API responses.
   9. Valid credentials establish an authenticated server-side session.
@@ -117,59 +118,63 @@ remain **TBD** until confirmed by the group.
   12. Sessions use the approved PostgreSQL-backed session store.
   13. Session cookies are HTTP-only, use SameSite=Lax for the intended
       same-site deployment, and are Secure under HTTPS.
-  14. CSRF protection applies to state-changing cookie-authenticated
-      requests.
-  15. Unauthenticated requests to protected backend endpoints are rejected.
-  16. The backend enforces Teacher and Student permissions using the stored
+  14. CSRF protection uses a session-associated token returned after login
+      and by `/api/auth/me`; the frontend sends it in `X-CSRF-Token` for
+      authenticated state-changing requests.
+  15. Authentication endpoints validate request origins.
+  16. Unauthenticated requests to protected backend endpoints are rejected.
+  17. The backend enforces Teacher and Student permissions using the stored
       role, not role or user-ID claims supplied with a request.
-  17. After authentication or session restoration, the frontend directs
+  18. After authentication or session restoration, the frontend directs
       users to role-appropriate pages.
-  18. Frontend route guards are usability controls and are not treated as
+  19. Frontend route guards are usability controls and are not treated as
       security controls.
-  19. Logout destroys the server-side session.
-  20. Reusing the pre-logout session does not grant access.
-- **Proposed S01 API contract:** This is a planning proposal for review; it
-  does not amend the accepted ADRs. All endpoints use JSON except that
-  session cookies are set/cleared with HTTP headers. Safe user responses
-  contain only `id`, `email` and `role`; never include passwords, password
-  hashes, session identifiers or session secrets. The session cookie is
+  20. Logout destroys the server-side session.
+  21. Reusing the pre-logout session does not grant access.
+- **Confirmed S01 API contract:** These endpoints follow ADR-004 and the
+  confirmed S01 decisions. Use JSON request/response bodies; session cookies
+  are set or cleared in response headers. Responses never expose passwords,
+  password hashes, session IDs or session secrets. The session cookie is
   HTTP-only, uses SameSite=Lax for the intended same-site deployment, and
-  is Secure under HTTPS.
+  is Secure under HTTPS. Validate request origins on all authentication
+  endpoints. Endpoint behavior and required fields are confirmed; status
+  codes below are proposed conventions, and the error-body shape remains to
+  be finalized.
   - `POST /api/auth/register` — Public; creates a Teacher or Student
-    account. Proposed request fields: `email`, `password`, and `role`
-    (`Teacher` or `Student`, treated as untrusted input and validated by the
-    backend). Do not accept `userId`. Proposed success: `201` with
+    account. Request fields: `email`, `password`, and `role` (`Teacher` or
+    `Student`); the backend validates the role and does not accept `userId`.
+    Success: `201` with
     `{ "user": { "id": "...", "email": "...", "role": "Student" } }`.
-    Registration does not establish a session in this proposal; the user
-    logs in separately. Important failures: `400` for missing/invalid
-    fields or role, `409` for duplicate email, and a generic server error
-    for an unexpected failure.
+    Registration does not log the user in. Failures: `400` for
+    missing/invalid fields or role, `409` for duplicate email, `403` for an
+    invalid origin, and a generic server error for an unexpected failure.
   - `POST /api/auth/login` — Public; verifies credentials and creates an
-    authenticated session. Request fields: `email`, `password`. Proposed
-    success: `200` with the safe `user` object and a session cookie set in
-    the response headers; the session identifier is not returned in JSON.
-    Important failures: `400` for malformed/missing fields, `401` for
-    invalid credentials, and a generic server error if session creation
-    fails. Successful login regenerates the session identifier.
-  - `POST /api/auth/logout` — Requires an authenticated session and CSRF
-    protection. No request body is required. Proposed success: `204` after
-    destroying the server-side session and clearing the cookie. Important
-    failures: `401` for no valid session, `403` for missing/invalid CSRF
-    proof, and a generic server error if the session cannot be destroyed.
-  - `GET /api/auth/me` — Recommended small API refinement; requires a valid
-    authenticated session and has no request body. It lets the React
-    application restore authentication state after a page refresh.
-    Proposed success: `200` with the safe `user` object. Important failure:
-    `401` if no valid session exists. It does not return session secrets or
-    require CSRF proof because it is a read-only request.
-  - Exact error-body shape, registration field details beyond those listed,
-    session-cookie name, CSRF token transport, and whether the group accepts
-    the `/me` refinement remain to be confirmed before implementation.
-- **Password hashing recommendation:** The three inspected package manifests
-  contain no dependencies. Recommend the npm `argon2` package using
-  Argon2id: it is a modern, memory-hard password-hashing option. This is a
-  candidate only; human approval and compatibility/configuration review
-  are required before adding it. No package has been installed or added.
+    authenticated session. Request fields: `email`, `password`. On success,
+    regenerate the session ID and return `200` with the safe `user` object
+    and a session-associated `csrfToken`; set the session cookie in response
+    headers. Do not return the session ID in JSON. Failures: `400` for
+    malformed/missing fields, `401` for invalid credentials, `403` for an
+    invalid origin, and a generic server error if session creation fails.
+  - `GET /api/auth/me` — Requires a valid authenticated session and has no
+    request body. It restores authentication state after a frontend refresh.
+    Return `200` with the safe `user` object and session-associated
+    `csrfToken`. Return `401` if no valid session exists and `403` for an
+    invalid origin. This read-only request does not require the CSRF header.
+  - `POST /api/auth/logout` — Requires an authenticated session, valid
+    origin and `X-CSRF-Token` header. No request body is required. Return
+    `204` after destroying the server-side session and clearing the cookie.
+    Failures: `401` for no valid session, `403` for invalid origin or
+    missing/invalid CSRF token, and a generic server error if the session
+    cannot be destroyed.
+  - The CSRF token is intentionally returned to the frontend after login
+    and from `/api/auth/me` for the confirmed header flow; it is not a
+    session ID or session secret. Error-body shape, origin allowlist details
+    and any additional profile fields are implementation-level details to
+    settle without changing the confirmed contract.
+- **Password hashing:** Use the npm `argon2` package with Argon2id for
+  password hashing. This is the confirmed choice. Select and verify
+  appropriate parameters and platform compatibility during implementation.
+  The package has not been installed or added to a package manifest.
 - **Testing approach:** Use the proposed S01 cases in
   [testing-evidence.md](./testing-evidence.md): backend registration and
   login validation, password storage and response inspection, session
@@ -182,9 +187,9 @@ remain **TBD** until confirmed by the group.
   security-sensitive and require human inspection and approval.
 - **Current status:** Not Started.
 - **Major dependencies:** No earlier slice dependency. Before implementation,
-  confirm the proposed API contract and hashing-library choice; provide the
-  PostgreSQL-backed session-store and CSRF configuration required by the
-  approved architecture.
+  add the approved `argon2` package and provide PostgreSQL-backed session
+  storage plus the confirmed session-associated CSRF and origin-validation
+  configuration.
 - **Integration status:** Not Started.
 
 ### S02 — Classroom Management
@@ -316,9 +321,10 @@ remain **TBD** until confirmed by the group.
 
 ## Plan history
 
-The original initial plan snapshot remains
-[plan-v01.md](./plan-history/plan-v01.md). This S01 refinement is recorded
-as [plan-v02.md](./plan-history/plan-v02.md). Keep versioned snapshots as
-historical records; do not overwrite an existing snapshot. For a meaningful
-future plan change, create a new versioned snapshot and keep this file as
-the latest living plan.
+The original initial snapshot remains
+[plan-v01.md](./plan-history/plan-v01.md), and the previous pre-implementation
+refinement remains [plan-v02.md](./plan-history/plan-v02.md). This confirmed
+S01 plan is recorded in [plan-v03.md](./plan-history/plan-v03.md). Keep all
+versioned snapshots as historical records; do not overwrite an existing
+snapshot. For a meaningful future plan change, create a new versioned
+snapshot and keep this file as the latest living plan.

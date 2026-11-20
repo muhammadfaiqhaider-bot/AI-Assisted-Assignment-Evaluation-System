@@ -253,34 +253,36 @@ environment-specific preconditions and steps before execution.
 ### S01-T16 — Enforce CSRF protection for cookie-authenticated changes
 
 - **Requirement being tested:** ADR-004 / AGENTS security requirements —
-  CSRF protection for cookie-based authentication.
-- **Test description:** Verify a state-changing cookie-authenticated
-  request requires valid CSRF proof.
-- **Preconditions:** An authenticated test session exists; the
-  implementation's CSRF token mechanism is documented.
+  session-associated CSRF protection for cookie-based authentication.
+- **Test description:** Verify the session-associated token is required in
+  `X-CSRF-Token` for authenticated state-changing requests.
+- **Preconditions:** An authenticated test session exists; login or
+  `/api/auth/me` has returned that session's CSRF token.
 - **Test steps:** Submit a state-changing request with the session cookie
-  but missing or invalid CSRF proof, then repeat with valid CSRF proof.
-- **Expected result:** The invalid/missing-proof request is rejected
-  without applying the change; the valid-proof request passes CSRF
-  validation subject to normal authorization and input checks.
+  but missing or invalid `X-CSRF-Token`, then repeat with the returned
+  token in that header.
+- **Expected result:** Missing/invalid token is rejected without applying
+  the change; the valid token passes CSRF validation subject to normal
+  authorization and input checks.
 - **Actual result:** Not Run.
 - **Status:** Not Run.
-- **Evidence or notes:** TBD; record the selected token transport after
-  implementation design is approved.
+- **Evidence or notes:** TBD; do not record raw token or cookie values.
 - **Bug/reference, if applicable:** TBD.
 
 ### S01-T17 — Exclude passwords and password hashes from API responses
 
 - **Requirement being tested:** S01 acceptance criterion 8 — Credentials
-  are never returned in API responses.
+  and session secrets are never returned in API responses.
 - **Test description:** Inspect successful registration, login and current
-  user (`/api/auth/me`) response bodies for credential fields.
+  user (`/api/auth/me`) response bodies for prohibited credential fields.
 - **Preconditions:** Registration, login and `/api/auth/me` endpoints are
   implemented in a safe test environment.
 - **Test steps:** Capture each response body and check for plaintext
-  password, password hash, session identifier and session secret fields.
-- **Expected result:** Responses contain only approved safe profile
-  information and no password, hash or sensitive session data.
+  password, password hash, session ID and session secret fields.
+- **Expected result:** Responses contain no prohibited fields. Login and
+  `/api/auth/me` return the expected session-associated CSRF token; that
+  token is not a session ID or session secret. Redact token values from
+  evidence.
 - **Actual result:** Not Run.
 - **Status:** Not Run.
 - **Evidence or notes:** TBD; redact cookies and secrets from captured
@@ -320,5 +322,57 @@ environment-specific preconditions and steps before execution.
 - **Actual result:** Not Run.
 - **Status:** Not Run.
 - **Evidence or notes:** TBD.
+- **Bug/reference, if applicable:** TBD.
+
+### S01-T20 — Registration does not automatically log the user in
+
+- **Requirement being tested:** Confirmed S01 registration behavior.
+- **Test description:** Verify successful registration creates an account
+  but does not establish an authenticated session.
+- **Preconditions:** Registration endpoint is available; test email is
+  unused.
+- **Test steps:** Register a Teacher or Student and then request
+  `/api/auth/me` without logging in.
+- **Expected result:** Registration succeeds without establishing an
+  authenticated session; `/api/auth/me` rejects the request as
+  unauthenticated.
+- **Actual result:** Not Run.
+- **Status:** Not Run.
+- **Evidence or notes:** TBD.
+- **Bug/reference, if applicable:** TBD.
+
+### S01-T21 — Restore authentication state with `/api/auth/me`
+
+- **Requirement being tested:** Confirmed `GET /api/auth/me` contract.
+- **Test description:** Verify the frontend can restore the current user's
+  safe profile and CSRF token after a refresh.
+- **Preconditions:** A test user has logged in; its session cookie is
+  retained by the test client.
+- **Test steps:** Simulate a frontend refresh and call `/api/auth/me` with
+  the valid session cookie and permitted origin.
+- **Expected result:** The response identifies the authenticated account
+  with safe profile fields and includes that session's CSRF token; it
+  exposes no session ID or session secret.
+- **Actual result:** Not Run.
+- **Status:** Not Run.
+- **Evidence or notes:** TBD; redact cookie and CSRF token values.
+- **Bug/reference, if applicable:** TBD.
+
+### S01-T22 — Validate request origins on authentication endpoints
+
+- **Requirement being tested:** Confirmed S01 origin-validation decision.
+- **Test description:** Verify authentication endpoints reject requests
+  from an untrusted origin.
+- **Preconditions:** The test environment has a configured trusted origin,
+  test accounts and an authenticated session for protected requests.
+- **Test steps:** Send requests to register, login, `/api/auth/me` and
+  logout with an untrusted origin; verify state-changing requests do not
+  create, authenticate or destroy accounts/sessions.
+- **Expected result:** Each authentication endpoint rejects the untrusted
+  origin according to the agreed error response; no unauthorized state
+  change occurs.
+- **Actual result:** Not Run.
+- **Status:** Not Run.
+- **Evidence or notes:** TBD; record the configured origins, not secrets.
 - **Bug/reference, if applicable:** TBD.
 
