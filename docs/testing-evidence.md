@@ -125,13 +125,14 @@ environment-specific preconditions and steps before execution.
 ### S01-T08 — Verify role-appropriate access
 
 - **Requirement being tested:** FR-01 — Authentication and roles.
-- **Test description:** Verify teacher and student accounts receive only
-  their role-appropriate access.
+- **Test description:** Verify the frontend directs authenticated Teacher
+  and Student users to their respective role-appropriate pages.
 - **Preconditions:** Teacher and student test accounts exist.
-- **Test steps:** Authenticate as each role and request role-protected
-  resources.
-- **Expected result:** Each account receives only the access permitted for
-  its stored role.
+- **Test steps:** Authenticate as each role and inspect the resulting
+  frontend destination and route behavior.
+- **Expected result:** Each user is directed to the page for their stored
+  role. Frontend guards are treated only as usability controls; backend
+  authorization is covered separately.
 - **Actual result:** Not Run.
 - **Status:** Not Run.
 - **Evidence or notes:** TBD.
@@ -177,3 +178,147 @@ environment-specific preconditions and steps before execution.
 - **Status:** Not Run.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
+
+### S01-T12 — Reject registration with an invalid role
+
+- **Requirement being tested:** FR-01 — Registration accepts only Teacher
+  or Student roles.
+- **Test description:** Attempt registration with a role outside the
+  supported Teacher and Student choices.
+- **Preconditions:** Registration endpoint is available; test email is
+  unused.
+- **Test steps:** Submit otherwise valid registration fields with an
+  unsupported role value.
+- **Expected result:** The backend rejects the request; no account or
+  authenticated session is created.
+- **Actual result:** Not Run.
+- **Status:** Not Run.
+- **Evidence or notes:** TBD.
+- **Bug/reference, if applicable:** TBD.
+
+### S01-T13 — Reject client-side role and user-ID tampering
+
+- **Requirement being tested:** FR-01 — The backend uses stored identity
+  and role for authorization.
+- **Test description:** Attempt to change the effective role or identity
+  by adding or altering role/user-ID fields in a request.
+- **Preconditions:** A Student test account and a backend operation that
+  requires Teacher authorization are available.
+- **Test steps:** Authenticate as the Student and submit the
+  teacher-protected request with tampered `role` and/or `userId` fields
+  claiming Teacher access.
+- **Expected result:** The backend does not grant additional access based
+  on those fields; authorization uses the authenticated account's stored
+  role and identity.
+- **Actual result:** Not Run.
+- **Status:** Not Run.
+- **Evidence or notes:** TBD.
+- **Bug/reference, if applicable:** TBD.
+
+### S01-T14 — Regenerate session identifier after login
+
+- **Requirement being tested:** ADR-004 — Session regeneration after login.
+- **Test description:** Verify successful login replaces the pre-login
+  session identifier.
+- **Preconditions:** A test account exists; the test client can retain and
+  compare cookie identifiers without recording their secret values.
+- **Test steps:** Establish an unauthenticated session, record its
+  identifier securely for comparison, log in, then compare the identifier
+  from the response.
+- **Expected result:** The post-login session identifier differs from the
+  pre-login identifier, and the pre-login identifier cannot authenticate a
+  protected request.
+- **Actual result:** Not Run.
+- **Status:** Not Run.
+- **Evidence or notes:** TBD; redact cookie values from evidence.
+- **Bug/reference, if applicable:** TBD.
+
+### S01-T15 — Reject unauthorized role access at the backend
+
+- **Requirement being tested:** FR-01 / ADR-004 — Backend-enforced roles
+  and authorization.
+- **Test description:** Attempt to access a Teacher-only backend endpoint
+  as an authenticated Student.
+- **Preconditions:** Student and Teacher test accounts exist; a
+  Teacher-protected endpoint is available.
+- **Test steps:** Authenticate as Student and request the Teacher-only
+  endpoint without adding tampered role or user-ID fields.
+- **Expected result:** The backend rejects the request; frontend route
+  guards do not affect this authorization result.
+- **Actual result:** Not Run.
+- **Status:** Not Run.
+- **Evidence or notes:** TBD.
+- **Bug/reference, if applicable:** TBD.
+
+### S01-T16 — Enforce CSRF protection for cookie-authenticated changes
+
+- **Requirement being tested:** ADR-004 / AGENTS security requirements —
+  CSRF protection for cookie-based authentication.
+- **Test description:** Verify a state-changing cookie-authenticated
+  request requires valid CSRF proof.
+- **Preconditions:** An authenticated test session exists; the
+  implementation's CSRF token mechanism is documented.
+- **Test steps:** Submit a state-changing request with the session cookie
+  but missing or invalid CSRF proof, then repeat with valid CSRF proof.
+- **Expected result:** The invalid/missing-proof request is rejected
+  without applying the change; the valid-proof request passes CSRF
+  validation subject to normal authorization and input checks.
+- **Actual result:** Not Run.
+- **Status:** Not Run.
+- **Evidence or notes:** TBD; record the selected token transport after
+  implementation design is approved.
+- **Bug/reference, if applicable:** TBD.
+
+### S01-T17 — Exclude passwords and password hashes from API responses
+
+- **Requirement being tested:** S01 acceptance criterion 8 — Credentials
+  are never returned in API responses.
+- **Test description:** Inspect successful registration, login and current
+  user (`/api/auth/me`) response bodies for credential fields.
+- **Preconditions:** Registration, login and `/api/auth/me` endpoints are
+  implemented in a safe test environment.
+- **Test steps:** Capture each response body and check for plaintext
+  password, password hash, session identifier and session secret fields.
+- **Expected result:** Responses contain only approved safe profile
+  information and no password, hash or sensitive session data.
+- **Actual result:** Not Run.
+- **Status:** Not Run.
+- **Evidence or notes:** TBD; redact cookies and secrets from captured
+  evidence.
+- **Bug/reference, if applicable:** TBD.
+
+### S01-T18 — Verify session cookie security attributes
+
+- **Requirement being tested:** S01 acceptance criterion 13 / ADR-004 —
+  approved session cookie settings.
+- **Test description:** Inspect the login response's session cookie
+  attributes in the intended same-site HTTPS test environment.
+- **Preconditions:** Login is implemented and reachable over HTTPS in the
+  test environment.
+- **Test steps:** Log in with a valid test account and inspect cookie
+  attributes without recording the cookie value.
+- **Expected result:** The cookie is HTTP-only, uses SameSite=Lax, and has
+  Secure enabled under HTTPS.
+- **Actual result:** Not Run.
+- **Status:** Not Run.
+- **Evidence or notes:** TBD; redact cookie values.
+- **Bug/reference, if applicable:** TBD.
+
+### S01-T19 — Verify sessions use PostgreSQL-backed storage
+
+- **Requirement being tested:** S01 acceptance criterion 12 / ADR-004 —
+  PostgreSQL-backed session storage.
+- **Test description:** Verify an authenticated session is persisted by
+  the configured PostgreSQL-backed session store.
+- **Preconditions:** An isolated test database and the configured session
+  store are available.
+- **Test steps:** Authenticate a test account, then verify through an
+  approved test-only inspection that its session is present in the
+  PostgreSQL-backed store, not only in process memory.
+- **Expected result:** The session is stored by the PostgreSQL-backed
+  session store; evidence contains no session secret or raw cookie value.
+- **Actual result:** Not Run.
+- **Status:** Not Run.
+- **Evidence or notes:** TBD.
+- **Bug/reference, if applicable:** TBD.
+

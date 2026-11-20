@@ -1,7 +1,7 @@
 # Development Plan
 
 **Project:** AI-Assisted Rubric-Based Assignment Evaluation System  
-**Plan version:** v01  
+**Plan version:** v02  
 **Position:** Initial roadmap, prepared before Slice 01 implementation
 
 This is the living development plan. Statuses describe actual progress; a
@@ -94,23 +94,97 @@ remain **TBD** until confirmed by the group.
 
 ### S01 — Registration and Login
 
-- **Objective:** Allow teacher and student accounts to register and
-  authenticate, with role-appropriate access and logout.
-- **Responsible member:** TBD — group confirmation needed.
-- **Acceptance criteria (initial):**
-  - Valid teacher and student registration are supported.
-  - Duplicate-email and missing/invalid-input registration attempts are
-    rejected appropriately.
-  - Passwords are stored as hashes, not plaintext.
-  - Valid credentials allow login; incorrect credentials do not.
-  - Access follows the authenticated user's role; protected endpoints
-    reject unauthenticated requests.
-  - Logout ends the session, and that session can no longer be used.
-- **Testing approach:** Focused validation and authentication tests,
-  including the proposed cases in [testing-evidence.md](./testing-evidence.md).
-- **HITL/AFK decision:** TBD; decide and document before implementation.
+- **Objective:** Provide secure Teacher and Student registration, login and
+  logout using server-side sessions, with backend-enforced role
+  authorization and role-appropriate frontend access.
+- **Responsible member:** Muhammad Faiq Haider.
+- **Acceptance criteria (refined proposal):**
+  1. A user can register as Teacher.
+  2. A user can register as Student.
+  3. The backend validates all required registration and login fields.
+  4. Registration with an already registered email is rejected.
+  5. Roles other than Teacher and Student are rejected.
+  6. The backend validates the selected registration role and stores the
+     resulting role. It does not accept a client-supplied user ID or a
+     client-supplied role as proof of identity or authorization on later
+     requests.
+  7. Passwords are hashed before database storage.
+  8. Passwords and password hashes are never returned in API responses.
+  9. Valid credentials establish an authenticated server-side session.
+  10. Invalid credentials are rejected without establishing an
+      authenticated session.
+  11. The session identifier is regenerated after successful login.
+  12. Sessions use the approved PostgreSQL-backed session store.
+  13. Session cookies are HTTP-only, use SameSite=Lax for the intended
+      same-site deployment, and are Secure under HTTPS.
+  14. CSRF protection applies to state-changing cookie-authenticated
+      requests.
+  15. Unauthenticated requests to protected backend endpoints are rejected.
+  16. The backend enforces Teacher and Student permissions using the stored
+      role, not role or user-ID claims supplied with a request.
+  17. After authentication or session restoration, the frontend directs
+      users to role-appropriate pages.
+  18. Frontend route guards are usability controls and are not treated as
+      security controls.
+  19. Logout destroys the server-side session.
+  20. Reusing the pre-logout session does not grant access.
+- **Proposed S01 API contract:** This is a planning proposal for review; it
+  does not amend the accepted ADRs. All endpoints use JSON except that
+  session cookies are set/cleared with HTTP headers. Safe user responses
+  contain only `id`, `email` and `role`; never include passwords, password
+  hashes, session identifiers or session secrets. The session cookie is
+  HTTP-only, uses SameSite=Lax for the intended same-site deployment, and
+  is Secure under HTTPS.
+  - `POST /api/auth/register` — Public; creates a Teacher or Student
+    account. Proposed request fields: `email`, `password`, and `role`
+    (`Teacher` or `Student`, treated as untrusted input and validated by the
+    backend). Do not accept `userId`. Proposed success: `201` with
+    `{ "user": { "id": "...", "email": "...", "role": "Student" } }`.
+    Registration does not establish a session in this proposal; the user
+    logs in separately. Important failures: `400` for missing/invalid
+    fields or role, `409` for duplicate email, and a generic server error
+    for an unexpected failure.
+  - `POST /api/auth/login` — Public; verifies credentials and creates an
+    authenticated session. Request fields: `email`, `password`. Proposed
+    success: `200` with the safe `user` object and a session cookie set in
+    the response headers; the session identifier is not returned in JSON.
+    Important failures: `400` for malformed/missing fields, `401` for
+    invalid credentials, and a generic server error if session creation
+    fails. Successful login regenerates the session identifier.
+  - `POST /api/auth/logout` — Requires an authenticated session and CSRF
+    protection. No request body is required. Proposed success: `204` after
+    destroying the server-side session and clearing the cookie. Important
+    failures: `401` for no valid session, `403` for missing/invalid CSRF
+    proof, and a generic server error if the session cannot be destroyed.
+  - `GET /api/auth/me` — Recommended small API refinement; requires a valid
+    authenticated session and has no request body. It lets the React
+    application restore authentication state after a page refresh.
+    Proposed success: `200` with the safe `user` object. Important failure:
+    `401` if no valid session exists. It does not return session secrets or
+    require CSRF proof because it is a read-only request.
+  - Exact error-body shape, registration field details beyond those listed,
+    session-cookie name, CSRF token transport, and whether the group accepts
+    the `/me` refinement remain to be confirmed before implementation.
+- **Password hashing recommendation:** The three inspected package manifests
+  contain no dependencies. Recommend the npm `argon2` package using
+  Argon2id: it is a modern, memory-hard password-hashing option. This is a
+  candidate only; human approval and compatibility/configuration review
+  are required before adding it. No package has been installed or added.
+- **Testing approach:** Use the proposed S01 cases in
+  [testing-evidence.md](./testing-evidence.md): backend registration and
+  login validation, password storage and response inspection, session
+  lifecycle and cookie behavior, CSRF, unauthenticated and wrong-role
+  requests, and frontend role routing. Run applicable unit, API/integration
+  and frontend tests once implementation exists; all proposed cases remain
+  Not Run.
+- **HITL/AFK decision:** HITL.
+- **Reason for HITL:** Authentication and session management are
+  security-sensitive and require human inspection and approval.
 - **Current status:** Not Started.
-- **Major dependencies:** None identified for the initial roadmap.
+- **Major dependencies:** No earlier slice dependency. Before implementation,
+  confirm the proposed API contract and hashing-library choice; provide the
+  PostgreSQL-backed session-store and CSRF configuration required by the
+  approved architecture.
 - **Integration status:** Not Started.
 
 ### S02 — Classroom Management
@@ -242,7 +316,9 @@ remain **TBD** until confirmed by the group.
 
 ## Plan history
 
-The initial pre-S01 snapshot is [plan-v01.md](./plan-history/plan-v01.md).
-Keep versioned snapshots as historical records; do not overwrite an existing
-snapshot. For a meaningful future plan change, create a new versioned
-snapshot and keep this file as the latest living plan.
+The original initial plan snapshot remains
+[plan-v01.md](./plan-history/plan-v01.md). This S01 refinement is recorded
+as [plan-v02.md](./plan-history/plan-v02.md). Keep versioned snapshots as
+historical records; do not overwrite an existing snapshot. For a meaningful
+future plan change, create a new versioned snapshot and keep this file as
+the latest living plan.

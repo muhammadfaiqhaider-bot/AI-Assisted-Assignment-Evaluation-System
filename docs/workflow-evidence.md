@@ -34,26 +34,30 @@ use **TBD** until information is available.
 
 ## S01 — Registration and Login
 
-This is an empty evidence record prepared before S01 implementation.
-Entries below are intentionally TBD; no implementation, AI iteration,
-review decision, test result or commit is being claimed.
+This planning record is updated before S01 implementation. No
+implementation, AI implementation iteration, implementation review,
+test result or integration is being claimed.
 
-- **Date:** TBD
-- **Responsible group member:** TBD — group confirmation needed
-- **Requirements and project context loaded:** TBD — record the materials
-  actually reviewed when S01 starts
-- **Refined acceptance criteria:** TBD — refine and agree before
-  implementation
-- **AI workflow mode:** TBD — decide HITL or AFK before implementation
-- **Reason for choosing the mode:** TBD
-- **AI tool used:** TBD
+- **Date:** TBD — implementation date
+- **Responsible group member / slice owner:** Muhammad Faiq Haider.
+- **Requirements and project context reviewed:** [PRD.md](./PRD.md), [architecture.md](./architecture.md), [ADRs.md](./ADRs.md) (especially ADR-004), [AGENTS.md](./AGENTS.md), [plan.md](./plan.md), this workflow-evidence file, and [testing-evidence.md](./testing-evidence.md).
+- **Refined acceptance criteria:** [plan.md, S01 acceptance criteria and proposed API contract](./plan.md#s01--registration-and-login).
+- **AI workflow mode:** HITL.
+- **Reason for choosing the mode:** Authentication and session management
+  are security-sensitive and require human inspection and approval.
+- **AI tool used for implementation:** TBD.
 - **AI task/prompt reference:** TBD
-- **Important implementation iterations:** TBD
-- **AI output accepted, revised or rejected:** TBD
-- **Human reviewer's decision and reasoning:** TBD
+- **Important implementation iterations:** TBD — implementation has not
+  started.
+- **AI output accepted, revised or rejected:** TBD — no implementation
+  output to review.
+- **Human reviewer's implementation decision and reasoning:** TBD — no
+  implementation review has occurred.
 - **Tests performed:** TBD — not run
 - **Major issues discovered:** TBD
 - **How those issues were resolved:** TBD
-- **Plan version used:** v01 planned; confirm the version actually used
-- **Integration and Git commit/PR reference:** TBD
+- **Plan version used:** v02 planned; confirm the version used when S01
+  implementation begins.
+- **Integration and Git commit/PR reference:** TBD — no integration or
+  commit/PR has occurred.
 - **Final slice status:** Not Started
