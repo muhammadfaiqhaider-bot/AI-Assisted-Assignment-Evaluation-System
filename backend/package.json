@@ -2,6 +2,12 @@
   "name": "assignment-evaluation-backend",
   "version": "1.0.0",
   "private": true,
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js",
+    "migrate": "node scripts/migrate.js",
+    "test": "node --test"
+  },
   "dependencies": {
     "argon2": "^0.45.2",
     "connect-pg-simple": "^10.0.0",

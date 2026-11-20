@@ -1,1 +1,54 @@
-module.exports = {};
+const cors = require('cors');
+const express = require('express');
+const { cookieOptions, createSessionMiddleware, SESSION_COOKIE_NAME } = require('./config/session');
+const authControllerFactory = require('./controllers/authController');
+const errorHandler = require('./middleware/errorHandler');
+const HttpError = require('./middleware/httpError');
+const authService = require('./services/authService');
+const userRepository = require('./repositories/userRepository');
+const createAuthRouter = require('./routes/authRoutes');
+
+function getFrontendOrigin() {
+  const configuredOrigin = process.env.FRONTEND_ORIGIN;
+
+  if (!configuredOrigin) {
+    throw new Error('FRONTEND_ORIGIN must be configured.');
+  }
+
+  let parsedOrigin;
+  try {
+    parsedOrigin = new URL(configuredOrigin);
+  } catch {
+    throw new Error('FRONTEND_ORIGIN must be a valid origin.');
+  }
+
+  if (!['http:', 'https:'].includes(parsedOrigin.protocol) || parsedOrigin.origin !== configuredOrigin) {
+    throw new Error('FRONTEND_ORIGIN must contain only an HTTP or HTTPS origin.');
+  }
+
+  return parsedOrigin.origin;
+}
+
+const frontendOrigin = getFrontendOrigin();
+const app = express();
+const authController = authControllerFactory.createAuthController(authService, {
+  name: SESSION_COOKIE_NAME,
+  cookie: cookieOptions,
+});
+
+app.use(cors({
+  origin: frontendOrigin,
+  credentials: true,
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+}));
+app.use(express.json({ limit: '16kb' }));
+app.use(createSessionMiddleware());
+app.use('/api/auth', createAuthRouter(authController, userRepository, frontendOrigin));
+
+app.use((req, res, next) => {
+  next(new HttpError(404, 'NOT_FOUND', 'The requested resource was not found.'));
+});
+app.use(errorHandler);
+
+module.exports = app;
