@@ -1,0 +1,21 @@
+# Deliverable 3 Documentation Pack
+
+**Project:** AI-Assisted Rubric-Based Assignment Evaluation System  
+**Group:** SE-3B
+
+## Files
+
+1. `architecture.md` — system architecture, components, workflows, data model, security, testing and deployment.
+2. `ADRs.md` — five accepted architectural decision records.
+3. `AGENTS.md` — repository and coding-agent instructions.
+4. `PRD.md` — consolidated requirements with traceability between the original client-validated baseline, TA feedback additions and group-designed classroom functionality.
+5. `AI_VALIDATION.md` — AI-assisted architecture review record, refinement summary and remaining evidence requirements.
+6. `CONTRIBUTION_LOG.md` — agreed responsibility allocation and shared group contributions.
+
+## Review and completion notes
+
+- The documents describe the group's agreed intended design. They do not prove that the system has been implemented, tested, deployed or performance-verified.
+- The contribution allocation should be confirmed by all three members. Add real Git commits, meeting notes or dates only where available and required.
+- An architecture review was performed in the current ChatGPT conversation and recorded in `AI_VALIDATION.md`. This was not a separate fresh AI workspace. If the instructor explicitly requires a fresh independent workspace, the group must still run that separate exercise and attach genuine screenshots/exports.
+- Compare the PRD traceability mapping with the original client-validated PRD and actual TA feedback notes before final submission.
+- Review the instructor's exact submission instructions and ensure all required evidence is included.
