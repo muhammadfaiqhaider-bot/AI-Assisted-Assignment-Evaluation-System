@@ -109,3 +109,28 @@ export function leaveClassroom(classroomId, csrfToken) {
     csrfToken,
   });
 }
+
+export function listAssignments(classroomId) {
+  return request(`/api/classrooms/${encodeURIComponent(classroomId)}/assignments`);
+}
+
+export function createAssignment(classroomId, assignment, csrfToken) {
+  return request(`/api/classrooms/${encodeURIComponent(classroomId)}/assignments`, {
+    method: 'POST',
+    body: assignment,
+    csrfToken,
+  });
+}
+
+export function getAssignment(classroomId, assignmentId) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}`,
+  );
+}
+
+export function updateAssignment(classroomId, assignmentId, payload, csrfToken) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}`,
+    { method: 'PATCH', body: payload, csrfToken },
+  );
+}

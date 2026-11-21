@@ -3,6 +3,384 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import * as api from '../services/api.js';
 
+function AssignmentManager({ classroomId, csrfToken, onError }) {
+  const [assignments, setAssignments] = useState([]);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [deadline, setDeadline] = useState('');
+  const [rubric, setRubric] = useState([{ name: '', description: '', maxMark: '' }]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  async function refresh() {
+    const result = await api.listAssignments(classroomId);
+    setAssignments(result.assignments);
+  }
+
+  useEffect(() => {
+    let active = true;
+    api.listAssignments(classroomId)
+      .then(async (result) => {
+        const detailedAssignments = await Promise.all(
+          result.assignments.map(async (assignment) => {
+            const details = await api.getAssignment(classroomId, assignment.id);
+            return details.assignment;
+          }),
+        );
+        if (active) {
+          setAssignments(detailedAssignments);
+        }
+      })
+      .catch((error) => onError(error.message))
+      .finally(() => {
+        if (active) {
+          setIsLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [classroomId]);
+
+  function updateCriterion(index, field, value) {
+    setRubric((current) => current.map((criterion, criterionIndex) => (
+      criterionIndex === index ? { ...criterion, [field]: value } : criterion
+    )));
+  }
+
+  async function handleCreate(event) {
+    event.preventDefault();
+    onError('');
+    try {
+      await api.createAssignment(classroomId, {
+        title,
+        description,
+        deadline: new Date(deadline).toISOString(),
+        rubric: rubric.map((criterion) => ({
+          name: criterion.name,
+          description: criterion.description,
+          maxMark: Number(criterion.maxMark),
+        })),
+      }, csrfToken);
+      setTitle('');
+      setDescription('');
+      setDeadline('');
+      setRubric([{ name: '', description: '', maxMark: '' }]);
+      await refresh();
+    } catch (error) {
+      onError(error.message);
+    }
+  }
+
+  return (
+    <div className="assignment-manager">
+      <h3>Assignments</h3>
+      <form className="assignment-create-form" onSubmit={handleCreate}>
+        <label htmlFor={`assignment-title-${classroomId}`}>Title</label>
+        <input
+          id={`assignment-title-${classroomId}`}
+          value={title}
+          maxLength={200}
+          onChange={(event) => setTitle(event.target.value)}
+          required
+        />
+        <label htmlFor={`assignment-description-${classroomId}`}>Description</label>
+        <textarea
+          id={`assignment-description-${classroomId}`}
+          value={description}
+          maxLength={5000}
+          onChange={(event) => setDescription(event.target.value)}
+        />
+        <label htmlFor={`assignment-deadline-${classroomId}`}>Deadline</label>
+        <input
+          id={`assignment-deadline-${classroomId}`}
+          type="datetime-local"
+          value={deadline}
+          onChange={(event) => setDeadline(event.target.value)}
+          required
+        />
+        <h4>Rubric</h4>
+        {rubric.map((criterion, index) => (
+          <div className="rubric-row" key={index}>
+            <input
+              aria-label={`Criterion ${index + 1} name`}
+              value={criterion.name}
+              maxLength={100}
+              placeholder="Criterion name"
+              onChange={(event) => updateCriterion(index, 'name', event.target.value)}
+              required
+            />
+            <input
+              aria-label={`Criterion ${index + 1} description`}
+              value={criterion.description}
+              maxLength={2000}
+              placeholder="Description"
+              onChange={(event) => updateCriterion(index, 'description', event.target.value)}
+            />
+            <input
+              aria-label={`Criterion ${index + 1} maximum mark`}
+              type="number"
+              min="0"
+              max="999999.99"
+              step="0.01"
+              value={criterion.maxMark}
+              onChange={(event) => updateCriterion(index, 'maxMark', event.target.value)}
+              required
+            />
+            {rubric.length > 1 && (
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => setRubric((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+              >
+                Remove
+              </button>
+            )}
+          </div>
+        ))}
+        <button
+          className="button button-secondary"
+          type="button"
+          onClick={() => setRubric((current) => [...current, { name: '', description: '', maxMark: '' }])}
+        >
+          Add criterion
+        </button>
+        <button className="button" type="submit">Create assignment</button>
+      </form>
+      {isLoading ? (
+        <p className="muted">Loading assignments...</p>
+      ) : assignments.map((assignment) => (
+        <AssignmentRow
+          key={assignment.id}
+          classroomId={classroomId}
+          assignment={assignment}
+          csrfToken={csrfToken}
+          onRefresh={refresh}
+          onError={onError}
+        />
+      ))}
+    </div>
+  );
+}
+
+function AssignmentRow({ classroomId, assignment, csrfToken, onRefresh, onError }) {
+  const [details, setDetails] = useState(null);
+  const [title, setTitle] = useState(assignment.title);
+  const [description, setDescription] = useState(assignment.description || '');
+  const [deadline, setDeadline] = useState('');
+  const [rubric, setRubric] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    api.getAssignment(classroomId, assignment.id)
+      .then((result) => {
+        if (!active) return;
+        setDetails(result.assignment);
+        setTitle(result.assignment.title);
+        setDescription(result.assignment.description || '');
+        setDeadline(result.assignment.deadline.slice(0, 16));
+        setRubric(result.assignment.rubric.map((criterion) => ({
+          name: criterion.name,
+          description: criterion.description || '',
+          maxMark: String(criterion.maxMark),
+        })));
+      })
+      .catch((error) => onError(error.message));
+    return () => { active = false; };
+  }, [classroomId, assignment.id]);
+
+  async function saveDetails(event) {
+    event.preventDefault();
+    onError('');
+    try {
+      await api.updateAssignment(classroomId, assignment.id, {
+        title,
+        description,
+        deadline: new Date(deadline).toISOString(),
+      }, csrfToken);
+      await onRefresh();
+    } catch (error) {
+      onError(error.message);
+    }
+  }
+
+  async function replaceRubric(event) {
+    event.preventDefault();
+    onError('');
+    try {
+      await api.updateAssignment(classroomId, assignment.id, {
+        rubric: rubric.map((criterion) => ({
+          name: criterion.name,
+          description: criterion.description,
+          maxMark: Number(criterion.maxMark),
+        })),
+      }, csrfToken);
+      await onRefresh();
+    } catch (error) {
+      onError(error.message);
+    }
+  }
+
+  return (
+    <article className="assignment-card">
+      <h4>{assignment.title}</h4>
+      <p className="muted">Total marks: {assignment.totalMarks}</p>
+      {details && (
+        <>
+          <form onSubmit={saveDetails}>
+            <label htmlFor={`edit-title-${assignment.id}`}>Title</label>
+            <input
+              id={`edit-title-${assignment.id}`}
+              value={title}
+              maxLength={200}
+              onChange={(event) => setTitle(event.target.value)}
+              required
+            />
+            <label htmlFor={`edit-description-${assignment.id}`}>Description</label>
+            <textarea
+              id={`edit-description-${assignment.id}`}
+              value={description}
+              maxLength={5000}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+            <label htmlFor={`edit-deadline-${assignment.id}`}>Deadline</label>
+            <input
+              id={`edit-deadline-${assignment.id}`}
+              type="datetime-local"
+              value={deadline}
+              onChange={(event) => setDeadline(event.target.value)}
+              required
+            />
+            <button className="button button-secondary" type="submit">Save details</button>
+          </form>
+          {details.rubricLockedAt ? (
+            <p className="muted">Rubric locked; submissions have begun.</p>
+          ) : (
+            <form onSubmit={replaceRubric}>
+              <h5>Replace rubric</h5>
+              {rubric.map((criterion, index) => (
+                <div className="rubric-row" key={index}>
+                  <input
+                    aria-label={`Edit criterion ${index + 1} name`}
+                    value={criterion.name}
+                    maxLength={100}
+                    onChange={(event) => setRubric((current) => current.map((item, itemIndex) => (
+                      itemIndex === index ? { ...item, name: event.target.value } : item
+                    )))}
+                    required
+                  />
+                  <input
+                    aria-label={`Edit criterion ${index + 1} description`}
+                    value={criterion.description}
+                    maxLength={2000}
+                    onChange={(event) => setRubric((current) => current.map((item, itemIndex) => (
+                      itemIndex === index ? { ...item, description: event.target.value } : item
+                    )))}
+                  />
+                  <input
+                    aria-label={`Edit criterion ${index + 1} maximum mark`}
+                    type="number"
+                    min="0"
+                    max="999999.99"
+                    step="0.01"
+                    value={criterion.maxMark}
+                    onChange={(event) => setRubric((current) => current.map((item, itemIndex) => (
+                      itemIndex === index ? { ...item, maxMark: event.target.value } : item
+                    )))}
+                    required
+                  />
+                  <button
+                    className="text-button"
+                    type="button"
+                    disabled={rubric.length === 1}
+                    onClick={() => setRubric((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={() => setRubric((current) => [...current, { name: '', description: '', maxMark: '' }])}
+              >
+                Add criterion
+              </button>
+              <button className="button" type="submit">Replace rubric</button>
+            </form>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+
+function StudentAssignments({ classroomId }) {
+  const [assignments, setAssignments] = useState([]);
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    api.listAssignments(classroomId)
+      .then((result) => {
+        if (active) {
+          setAssignments(result.assignments);
+        }
+      })
+      .catch((loadError) => {
+        if (active) {
+          setError(loadError.message);
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [classroomId]);
+
+  return (
+    <section className="assignment-manager">
+      <h3>Assignments</h3>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {isLoading ? (
+        <p className="muted">Loading assignments...</p>
+      ) : assignments.length ? (
+        assignments.map((assignment) => (
+          <article className="assignment-card" key={assignment.id}>
+            <h4>{assignment.title}</h4>
+            <p>{assignment.description || 'No description provided.'}</p>
+            <p className="muted">
+              Deadline: {new Date(assignment.deadline).toLocaleString()}
+            </p>
+            <p className="muted">Total marks: {assignment.totalMarks}</p>
+            <h5>Rubric</h5>
+            {assignment.rubric && assignment.rubric.length ? (
+              <ul className="rubric-list">
+                {assignment.rubric.map((criterion) => (
+                  <li key={criterion.id}>
+                    <strong>{criterion.name}</strong>
+                    {criterion.description && <span> — {criterion.description}</span>}
+                    <span> (Maximum: {criterion.maxMark})</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">No rubric criteria.</p>
+            )}
+          </article>
+        ))
+      ) : (
+        <p className="muted">No assignments have been created for this classroom.</p>
+      )}
+    </section>
+  );
+}
+
 function ClassroomCard({ classroom, role, csrfToken, onRefresh, onError, onNotice }) {
   const [details, setDetails] = useState(classroom);
   const [name, setName] = useState(classroom.name);
@@ -129,6 +507,11 @@ function ClassroomCard({ classroom, role, csrfToken, onRefresh, onError, onNotic
           ) : (
             <p className="muted">No students have joined yet.</p>
           )}
+          <AssignmentManager
+            classroomId={classroom.id}
+            csrfToken={csrfToken}
+            onError={onError}
+          />
         </>
       ) : (
         <>
@@ -137,6 +520,7 @@ function ClassroomCard({ classroom, role, csrfToken, onRefresh, onError, onNotic
           <button className="button button-secondary" type="button" onClick={handleLeave}>
             Leave classroom
           </button>
+          <StudentAssignments classroomId={classroom.id} />
         </>
       )}
     </article>

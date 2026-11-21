@@ -362,13 +362,19 @@ implementation task):
 
   GET                     `/api/classrooms/:id`                         View classroom
 
-  POST                    `/api/assignments`                            Create assignment
+  POST                    `/api/classrooms/:classroomId/assignments`    Create an owned
+                                                                        classroom assignment
+                                                                        with rubric
 
-  GET                     `/api/assignments`                            List authorized
-                                                                        assignments
+  GET                     `/api/classrooms/:classroomId/assignments`    List authorized
+                                                                        classroom assignments
 
-  PATCH                   `/api/assignments/:id`                        Edit permitted
-                                                                        assignment details
+  GET                     `/api/classrooms/:classroomId/assignments/:id` View authorized
+                                                                         assignment details
+
+  PATCH                   `/api/classrooms/:classroomId/assignments/:id` Edit permitted
+                                                                         assignment details
+                                                                         or an unlocked rubric
 
   POST                    `/api/assignments/:id/submissions`            Submit a file
 

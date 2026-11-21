@@ -21,7 +21,8 @@ body {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 
@@ -70,7 +71,8 @@ label {
 }
 
 input,
-select {
+select,
+textarea {
   width: 100%;
   min-height: 2.9rem;
   padding: 0.7rem 0.8rem;
@@ -81,7 +83,8 @@ select {
 }
 
 input:focus,
-select:focus {
+select:focus,
+textarea:focus {
   border-color: #5269cb;
   outline: 3px solid rgba(82, 105, 203, 0.16);
 }
@@ -302,6 +305,44 @@ a:hover {
   background: transparent;
   cursor: pointer;
   font: inherit;
+}
+
+.assignment-manager {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e1e6f0;
+}
+
+.assignment-create-form,
+.assignment-card form {
+  max-width: 100%;
+}
+
+.assignment-create-form textarea,
+.assignment-card textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.rubric-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(10rem, 1.5fr) 8rem auto;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.assignment-card {
+  margin-top: 0.75rem;
+  padding: 0.85rem;
+  border: 1px solid #e1e6f0;
+  border-radius: 0.65rem;
+  background: #fff;
+}
+
+.assignment-card h4,
+.assignment-card h5 {
+  margin: 0.25rem 0;
 }
 
 @media (max-width: 480px) {
