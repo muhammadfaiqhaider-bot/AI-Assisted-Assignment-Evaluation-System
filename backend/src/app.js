@@ -3,14 +3,18 @@ const express = require('express');
 const { cookieOptions, createSessionMiddleware, SESSION_COOKIE_NAME } = require('./config/session');
 const authControllerFactory = require('./controllers/authController');
 const classroomControllerFactory = require('./controllers/classroomController');
+const assignmentControllerFactory = require('./controllers/assignmentController');
 const errorHandler = require('./middleware/errorHandler');
 const HttpError = require('./middleware/httpError');
 const authService = require('./services/authService');
 const classroomRepository = require('./repositories/classroomRepository');
+const assignmentRepository = require('./repositories/assignmentRepository');
 const { createClassroomService } = require('./services/classroomService');
+const { createAssignmentService } = require('./services/assignmentService');
 const userRepository = require('./repositories/userRepository');
 const createAuthRouter = require('./routes/authRoutes');
 const createClassroomRouter = require('./routes/classroomRoutes');
+const createAssignmentRouter = require('./routes/assignmentRoutes');
 
 function getFrontendOrigin() {
   const configuredOrigin = process.env.FRONTEND_ORIGIN;
@@ -52,6 +56,9 @@ app.use('/api/auth', createAuthRouter(authController, userRepository, frontendOr
 const classroomService = createClassroomService(classroomRepository);
 const classroomController = classroomControllerFactory(classroomService);
 app.use('/api/classrooms', createClassroomRouter(classroomController, userRepository, frontendOrigin));
+const assignmentService = createAssignmentService(assignmentRepository, classroomRepository);
+const assignmentController = assignmentControllerFactory(assignmentService);
+app.use('/api/classrooms', createAssignmentRouter(assignmentController, userRepository, frontendOrigin));
 
 app.use((req, res, next) => {
   next(new HttpError(404, 'NOT_FOUND', 'The requested resource was not found.'));

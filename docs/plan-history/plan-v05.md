@@ -364,3 +364,4 @@ planning baseline is recorded in [plan-v04.md](./plan-v04.md). This file is
 the v05 snapshot of the S02 status and acceptance refinement. Keep all
 versioned snapshots as historical records; do not overwrite an existing
 snapshot.
+

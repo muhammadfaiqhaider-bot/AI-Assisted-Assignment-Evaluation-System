@@ -158,3 +158,69 @@ is pending; the slice is not accepted or integrated.
 - **Final slice status:** Implementation complete; focused tests and
   frontend build pass. PostgreSQL migration/integration and human review
   are pending. Slice 02 is not accepted or integrated.
+
+## S03 — Assignment and Rubric Management
+
+- **Date:** 2026-11-21
+- **Responsible member:** Ahmed Shahbaz
+- **Requirements and project context reviewed:** [PRD.md](./PRD.md)
+  (FR-04, FR-05, FR-06), [architecture.md](./architecture.md) (section 7.3),
+  [ADRs.md](./ADRs.md) (ADR-001, ADR-003, ADR-004, ADR-005),
+  [AGENTS.md](./AGENTS.md), [plan.md](./plan.md), and the existing S02
+  classroom code.
+- **Refined acceptance criteria:** Teacher creates assignments (title,
+  description, deadline) in an owned classroom; defines rubric criteria with
+  names, descriptions and non-negative fractional maximum marks; total marks
+  calculated automatically; assignment details editable; rubric replaceable
+  only while unlocked; ownership and role enforced in the service layer;
+  trusted-origin and CSRF protection on writes; classroom members can view.
+- **AI workflow mode:** HITL.
+- **Reason for choosing the mode:** Ownership, atomic rubric updates and
+  lock behaviour are security-sensitive and need human review.
+- **AI tool used:** GitHub Copilot (Copilot Fusion model) in VS Code.
+- **AI task/prompt reference:** Copilot chat session "Slice 03: Assignment and
+  rubric management", 2026-11-21.
+- **Proposal review decision:** **Revise.** The agent's proposal was accepted
+  with six changes: (1) lock the assignment row with `SELECT ... FOR UPDATE`
+  when replacing a rubric; (2) add tests against the real PostgreSQL
+  database; (3) require a future deadline on create only; (4) use
+  `NUMERIC(8,2)` and return marks as numbers; (5) add no unapproved cap on
+  the number of criteria; (6) update the architecture API table and leave
+  plan and evidence files for the human.
+- **Important implementation iterations:** The agent implemented migration
+  003, repository, service, controller, routes, React pages, tests and the
+  architecture API table. Its first test run hung because test cleanup
+  callbacks did not resolve their server-close promises; the agent found and
+  fixed this harness bug and reran the tests. Human testing then found: the
+  UI lacked a way to add more than one criterion; a Student could join a
+  classroom but not see its assignments; and the student view showed "No
+  rubric criteria" despite a non-zero total and displayed the deadline in
+  UTC instead of local time. The agent fixed each after being directed.
+- **AI output accepted, revised or rejected:** Revised during implementation
+  (above). Final implementation accepted after human checks.
+- **Human reviewer's decision and reasoning:** **Accept.** The behaviour
+  matched FR-04 to FR-06; manual browser checks passed for Teacher and
+  Student; migration 003 applied to local PostgreSQL; the PostgreSQL-backed
+  assignment test passed (4 passed, 0 skipped); the S02 regression tests
+  passed (8 passed); the frontend build passed; no unrequested features were
+  added.
+- **Tests performed:** See [testing-evidence.md](./testing-evidence.md) (S03).
+- **Major issues discovered:** Test-harness hang; missing multi-criterion UI;
+  missing student assignments view; student view showing no rubric and a
+  UTC deadline; the PostgreSQL integration test was skipped in the agent's
+  own environment.
+- **How those issues were resolved:** Cleanup bug fixed by the agent; UI
+  controls and student view added by the agent; rubric and time-zone display
+  fixed in commit `0205a4e`; the integration test was run by the human with
+  the local `.env` loaded.
+- **Known limitation:** The rubric lock after submissions begin cannot be
+  demonstrated end to end until a submission slice exists.
+- **Plan version used:** v06, preserving v05.
+- **Integration and Git commit/PR reference:** Branch
+  `feature/slice-03-assignment-rubric-management`; code commit `a68556c`
+  ("S03: assignment and rubric management"); fix commit `0205a4e`
+  ("S03: fix student rubric display and deadline time zone"); pull request:
+  not yet opened.
+- **Final slice status:** Implementation complete and verified locally; pull
+  request and teammate review pending. S03 is not yet merged.
+  

@@ -661,3 +661,70 @@ implements a suitable role-protected backend endpoint.
 - **Evidence or notes:** TBD.
 - **Bug/reference, if applicable:** TBD.
 
+## S03 — Assignment and Rubric Management
+
+### S03 test run record
+
+- **Run date:** 2026-11-21.
+- **Environment:** Windows; Node.js v26.13.1; npm 11.20.0; PostgreSQL 19.0;
+  Vite 6.4.6; branch `feature/slice-03-assignment-rubric-management`.
+- **Preconditions:** Dependencies installed with `npm ci`; local PostgreSQL
+  database `assignment_eval`; migrations 001–003 applied; `backend/.env`
+  loaded with `--env-file` (not committed).
+- **Commands and results (human-run, after commit `0205a4e`):**
+  - `node --env-file=.env --test test/assignments.test.js` —
+    **4 passed, 0 failed, 0 skipped**, including the PostgreSQL-backed API
+    integration test.
+  - `node --test test/classrooms.test.js` (S02 regression) —
+    **8 passed, 0 failed, 0 skipped**.
+  - `npm run build --prefix frontend` — **passed** (Vite 6.4.6, 48 modules
+    transformed).
+- **Earlier agent run:** the AI agent's first run reported 3 passed and 1
+  skipped (PostgreSQL integration test skipped because `DATABASE_URL` was not
+  in its environment); a test-cleanup hang was fixed before the final run.
+
+### S03 automated test cases
+
+| ID | Test | Requirement | Status |
+|---|---|---|---|
+| S03-T01 | Assignment unit API validates ownership, rubric marks, totals and future deadlines | FR-04, FR-05 | Pass |
+| S03-T02 | Assignment service replaces unlocked rubrics and preserves edit-deadline rules | FR-05, FR-06 | Pass |
+| S03-T03 | Assignment repository unit test models locked-rubric rejection | FR-06 | Pass |
+| S03-T04 | Assignment API integration uses PostgreSQL and cleans its test rows | FR-04–FR-06, NFR-03 | Pass |
+
+### S03 manual browser checks (2026-11-21)
+
+| ID | Check | Requirement | Result |
+|---|---|---|---|
+| S03-B01 | Teacher creates an assignment with title, description, deadline and rubric | FR-04, FR-05 | Pass |
+| S03-B02 | Total marks calculated automatically (10 + 11 = 21; later 7 + 11 = 18) | FR-05 | Pass |
+| S03-B03 | Add and remove criteria; replace rubric | FR-05 | Pass |
+| S03-B04 | Edit assignment title, description and deadline | FR-04 | Pass |
+| S03-B05 | Negative criterion mark rejected | FR-05 | Pass |
+| S03-B06 | Blank title rejected | FR-04 | Pass |
+| S03-B07 | Student in the classroom sees the assignment, deadline, total marks and rubric criteria with no edit controls; deadline matches the teacher view | FR-04, NFR-03 | Pass (after fix `0205a4e`) |
+
+### S03 issues found during testing
+
+- The agent's first test run hung because test-cleanup callbacks did not
+  resolve their server-close promises. Fixed by the agent; tests rerun and
+  passing.
+- The first UI had no way to add more than one criterion. The agent added
+  Add criterion and Remove controls.
+- A Student could join a classroom but could not see its assignments because
+  the UI had no student view. The agent added a read-only assignments list.
+- The student view first showed "No rubric criteria" despite a non-zero
+  total, and displayed the deadline in UTC while the teacher form showed
+  local time. Both were fixed by the agent (commit `0205a4e`) and re-verified
+  in the browser.
+
+### S03 verification limitations
+
+- **Rubric lock after submissions begin** was tested through service and
+  repository tests with a simulated `rubric_locked_at` value. It could not be
+  exercised in the live application because student submissions (Slice 04)
+  do not yet exist.
+- **Full backend suite including S01 authentication tests:** Not Run in this
+  session.
+- **HTTPS cookie behaviour, performance and deployment:** Not Run.
+- **Human code review and acceptance:** recorded in `workflow-evidence.md`.
