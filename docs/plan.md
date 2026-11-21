@@ -279,7 +279,7 @@ confirmed by the group.
 - **Major dependencies:** S01, S02.
 - **Integration status:** Branch
   `feature/slice-03-assignment-rubric-management`, commits `a68556c` and
-  `0205a4e`; merged to main via PR #PR on 2026-11-21.
+  `0205a4e`; merged to main via PR #4 on 2026-11-21.
 - **Scope note:** Slice 04 (student submission) is under group discussion.
   The rubric lock is implemented and tested at service level but can only be
   demonstrated end to end once submissions exist.
