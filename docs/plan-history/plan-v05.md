@@ -197,8 +197,7 @@ confirmed by the group.
 
 - **Objective:** Enable teacher-owned classroom creation and student joining
   using classroom codes.
-- **Responsible member:** Requester-provided member ID `i253125`; confirm
-  the name/ID mapping against the group roster before final attribution.
+- **Responsible member:** Cheema Murtaza
 - **Acceptance criteria (refined from PRD FR-02 and FR-03):**
   1. Authenticated teachers can create multiple named classrooms with
      unique, securely generated joining codes.

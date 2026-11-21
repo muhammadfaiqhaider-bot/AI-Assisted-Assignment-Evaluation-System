@@ -108,9 +108,7 @@ is pending; the slice is not accepted or integrated.
 ## S02 — Classroom Management
 
 - **Date:** 2026-11-21
-- **Responsible member:** Requester-provided member ID `i253125`; the
-  corresponding name/ID should be reconciled with the group contribution
-  roster before final attribution.
+- **Responsible member:** Cheema Murtaza
 - **Requirements and project context reviewed:** [PRD.md](./PRD.md)
   (FR-02, FR-03 and classroom business rules),
   [architecture.md](./architecture.md),
@@ -148,10 +146,7 @@ is pending; the slice is not accepted or integrated.
   PostgreSQL persistence, full backend/S01 regression suite and browser
   testing were not run; see [testing-evidence.md](./testing-evidence.md).
 - **Major issues discovered:** No PostgreSQL server was listening locally,
-  `psql` was unavailable and `backend/.env` was absent. The local
-  contribution roster records Cheema Murtaza as `25i-3125`, while the
-  requester identified as `i253125`; confirm the mapping before formal
-  submission.
+  `psql` was unavailable and `backend/.env` was absent. 
 - **How those issues were resolved:** Added setup instructions and VS Code
   tasks without creating or committing a database password, session
   secret, or `.env` file. Database verification remains an explicit
