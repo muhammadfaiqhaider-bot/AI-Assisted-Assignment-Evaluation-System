@@ -3,6 +3,26 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import * as api from '../services/api.js';
 
+function parseUtcTimestamp(timestamp) {
+  const value = typeof timestamp === 'string' ? timestamp : timestamp.toISOString();
+  const hasTimezone = /(?:Z|[+-]\d{2}:\d{2})$/i.test(value);
+  return new Date(hasTimezone ? value : `${value}Z`);
+}
+
+function toLocalDateTimeInput(timestamp) {
+  const date = parseUtcTimestamp(timestamp);
+  if (Number.isNaN(date.getTime())) {
+    return '';
+  }
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 16);
+}
+
+function formatLocalDeadline(timestamp) {
+  return parseUtcTimestamp(timestamp).toLocaleString();
+}
+
 function AssignmentManager({ classroomId, csrfToken, onError }) {
   const [assignments, setAssignments] = useState([]);
   const [title, setTitle] = useState('');
@@ -177,7 +197,7 @@ function AssignmentRow({ classroomId, assignment, csrfToken, onRefresh, onError 
         setDetails(result.assignment);
         setTitle(result.assignment.title);
         setDescription(result.assignment.description || '');
-        setDeadline(result.assignment.deadline.slice(0, 16));
+        setDeadline(toLocalDateTimeInput(result.assignment.deadline));
         setRubric(result.assignment.rubric.map((criterion) => ({
           name: criterion.name,
           description: criterion.description || '',
@@ -322,9 +342,13 @@ function StudentAssignments({ classroomId }) {
   useEffect(() => {
     let active = true;
     api.listAssignments(classroomId)
-      .then((result) => {
+      .then(async (result) => {
+        const detailedAssignments = await Promise.all(result.assignments.map(async (assignment) => {
+          const details = await api.getAssignment(classroomId, assignment.id);
+          return { ...assignment, ...details.assignment };
+        }));
         if (active) {
-          setAssignments(result.assignments);
+          setAssignments(detailedAssignments);
         }
       })
       .catch((loadError) => {
@@ -355,7 +379,7 @@ function StudentAssignments({ classroomId }) {
             <h4>{assignment.title}</h4>
             <p>{assignment.description || 'No description provided.'}</p>
             <p className="muted">
-              Deadline: {new Date(assignment.deadline).toLocaleString()}
+              Deadline: {formatLocalDeadline(assignment.deadline)}
             </p>
             <p className="muted">Total marks: {assignment.totalMarks}</p>
             <h5>Rubric</h5>
@@ -369,6 +393,8 @@ function StudentAssignments({ classroomId }) {
                   </li>
                 ))}
               </ul>
+            ) : Number(assignment.totalMarks) > 0 ? (
+              <p className="muted">Rubric details could not be loaded.</p>
             ) : (
               <p className="muted">No rubric criteria.</p>
             )}
