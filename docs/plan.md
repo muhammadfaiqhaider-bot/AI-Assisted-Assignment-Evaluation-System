@@ -1,8 +1,8 @@
 # Development Plan
 
 **Project:** AI-Assisted Rubric-Based Assignment Evaluation System  
-**Plan version:** v05
-**Position:** Slice 01 implementation is complete; Slice 02 implementation is complete, with database verification and human review pending
+**Plan version:** v06
+**Position:** Slices 01–03 implementation complete; S03 verified locally, review and merge pending
 
 This is the living development plan. Statuses describe actual progress; a
 slice is not complete until implementation, verification and human review
@@ -78,7 +78,7 @@ reveals necessary changes.
 |---|---|---|---|
 | S01 | Registration and Login | Users can register, log in, access role-appropriate pages and log out. | Implementation complete; human review pending |
 | S02 | Classroom Management | Teachers manage classrooms and students join through classroom codes. | Implementation complete; database verification and human review pending |
-| S03 | Assignment and Rubric Management | Teachers create assignments, define rubrics and manage assignment details. | Not Started |
+| S03 | Assignment and Rubric Management | Teachers create assignments, define rubrics and manage assignment details. | Implementation complete; verified locally; review and merge pending |
 | S04 | Student Submission | Students submit supported documents before the deadline. | Not Started |
 | S05 | AI Evaluation Pipeline | Documents are extracted, evaluated against rubrics and results are stored. | Not Started |
 | S06 | Teacher Review | Teachers inspect AI suggestions, explanations and edit marks. | Not Started |
@@ -245,16 +245,44 @@ confirmed by the group.
 
 - **Objective:** Let teachers manage classroom assignments and define
   rubric criteria.
-- **Responsible member:** TBD — group confirmation needed.
-- **Acceptance criteria (initial):** Authorized teachers can create
-  assignments and define criteria and maximum marks; assignment ownership
-  and rubric constraints are enforced.
-- **Testing approach:** Validation, service and API tests for assignment
-  ownership and rubric rules.
-- **HITL/AFK decision:** TBD; decide and document before implementation.
-- **Current status:** Not Started.
+- **Responsible member:** Ahmed Shahbaz.
+- **Acceptance criteria (refined from PRD FR-04, FR-05 and FR-06):**
+  1. Authenticated Teachers can create assignments only inside classrooms
+     they own, with a title, optional description and deadline.
+  2. A new assignment's deadline must be in the future; on edit, the
+     deadline only needs to be a valid timestamp.
+  3. A rubric has at least one criterion. Each criterion has a name, an
+     optional description and a non-negative maximum mark; fractional marks
+     are allowed. No maximum number of criteria is imposed.
+  4. Total marks are calculated automatically from the criteria.
+  5. The owning Teacher can edit the title, description and deadline.
+  6. The rubric can be replaced only while unlocked; the assignment row is
+     locked inside the transaction when replacing it. Once `rubric_locked_at`
+     is set, rubric changes are rejected with `RUBRIC_LOCKED`.
+  7. Classroom members can view assignments and their rubrics with no edit
+     controls; non-members cannot access them.
+  8. Writes require the trusted Origin and `X-CSRF-Token`; ownership and
+     role are enforced in the service layer.
+- **API contract:** `POST /api/classrooms/:classroomId/assignments`;
+  `GET /api/classrooms/:classroomId/assignments`;
+  `GET /api/classrooms/:classroomId/assignments/:assignmentId`;
+  `PATCH /api/classrooms/:classroomId/assignments/:assignmentId`.
+  See [architecture.md](./architecture.md) for the current API table.
+- **Testing approach:** Unit and service tests, plus a PostgreSQL-backed API
+  integration test; manual browser checks for Teacher and Student. Results
+  are in [testing-evidence.md](./testing-evidence.md).
+- **HITL/AFK decision:** HITL.
+- **Reason for HITL:** Ownership, atomic rubric updates and lock behaviour
+  are security-sensitive; human review required.
+- **Current status:** Implementation complete; verified locally; review and
+  merge pending.
 - **Major dependencies:** S01, S02.
-- **Integration status:** Not Started.
+- **Integration status:** Branch
+  `feature/slice-03-assignment-rubric-management`, commits `a68556c` and
+  `0205a4e`; PR not yet opened.
+- **Scope note:** Slice 04 (student submission) is under group discussion.
+  The rubric lock is implemented and tested at service level but can only be
+  demonstrated end to end once submissions exist.
 
 ### S04 — Student Submission
 
