@@ -5,16 +5,24 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const database = require('../src/config/database');
 
 async function migrate() {
-  const migrationPath = path.join(__dirname, '..', 'migrations', '001_create_s01_tables.sql');
-  const migration = fs.readFileSync(migrationPath, 'utf8');
+  const migrationPaths = [
+    '001_create_s01_tables.sql',
+    '002_create_s02_classrooms.sql',
+  ];
 
-  await database.query(migration);
-  console.log('S01 database migration completed.');
+  for (const migrationName of migrationPaths) {
+    const migrationPath = path.join(__dirname, '..', 'migrations', migrationName);
+    const migration = fs.readFileSync(migrationPath, 'utf8');
+    await database.query(migration);
+    console.log(`Applied ${migrationName}.`);
+  }
+
+  console.log('Database migrations completed.');
 }
 
 migrate()
   .catch((error) => {
-    console.error('S01 database migration failed:', error.message);
+    console.error('Database migration failed:', error.message);
     process.exitCode = 1;
   })
   .finally(() => database.end());

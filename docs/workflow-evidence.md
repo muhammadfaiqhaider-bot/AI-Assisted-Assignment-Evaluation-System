@@ -104,3 +104,62 @@ is pending; the slice is not accepted or integrated.
   commit or pull request has occurred.
 - **Final slice status:** Implementation complete; human review pending.
   S01 is not accepted or integrated.
+
+## S02 — Classroom Management
+
+- **Date:** 2026-11-21
+- **Responsible member:** Requester-provided member ID `i253125`; the
+  corresponding name/ID should be reconciled with the group contribution
+  roster before final attribution.
+- **Requirements and project context reviewed:** [PRD.md](./PRD.md)
+  (FR-02, FR-03 and classroom business rules),
+  [architecture.md](./architecture.md),
+  [ADRs.md](./ADRs.md) (ADR-001, ADR-003, ADR-004 and ADR-005),
+  [AGENTS.md](./AGENTS.md), [plan.md](./plan.md), and
+  [testing-evidence.md](./testing-evidence.md).
+- **Refined acceptance criteria:** Teacher-owned classroom creation and
+  management; valid student joins; invalid/duplicate code rejection;
+  ownership and member-only access; code regeneration without removing
+  members; teacher removal and student leave without deleting academic
+  records; trusted-origin and CSRF protection for mutations.
+- **AI workflow mode:** HITL.
+- **Reason for choosing the mode:** Classroom ownership and membership
+  control access to later academic records and require human review of
+  authorization behavior and database constraints.
+- **AI tool used:** AI assistant using Copilot SDK in VS Code.
+- **AI task/prompt reference:** User request in this session to implement
+  Slice 02, set up the workspace, preserve the existing Slice 01 work and
+  update documentation/evidence.
+- **Important implementation iterations:** Added classroom persistence,
+  service/controller/routes, session-backed role and ownership checks,
+  React teacher/student classroom workflows, database migration, VS Code
+  tasks, and focused HTTP-level tests using a test-only in-memory
+  repository. Exposed exact test scope and database limitations in
+  [testing-evidence.md](./testing-evidence.md).
+- **AI output accepted, revised or rejected:** Revised during
+  implementation based on route, access-control, workspace and evidence
+  checks. Human acceptance remains pending.
+- **Human reviewer's decision and reasoning:** Pending; no group member
+  review or acceptance has occurred in this session.
+- **Tests performed:** `node --test backend/test/classrooms.test.js` —
+  8 passed; `npm run build:frontend` — passed; backend JavaScript
+  `node --check` and `git diff --check` — passed. Both package installs
+  completed with zero reported vulnerabilities. PostgreSQL migration,
+  PostgreSQL persistence, full backend/S01 regression suite and browser
+  testing were not run; see [testing-evidence.md](./testing-evidence.md).
+- **Major issues discovered:** No PostgreSQL server was listening locally,
+  `psql` was unavailable and `backend/.env` was absent. The local
+  contribution roster records Cheema Murtaza as `25i-3125`, while the
+  requester identified as `i253125`; confirm the mapping before formal
+  submission.
+- **How those issues were resolved:** Added setup instructions and VS Code
+  tasks without creating or committing a database password, session
+  secret, or `.env` file. Database verification remains an explicit
+  follow-up rather than a claimed pass.
+- **Plan version used:** v05, preserving the prior v04 snapshot.
+- **Integration and Git commit/PR reference:** Working locally on
+  `feature/slice-02-classroom-management`, based on the existing Slice 01
+  history. No commit, push or pull request was created.
+- **Final slice status:** Implementation complete; focused tests and
+  frontend build pass. PostgreSQL migration/integration and human review
+  are pending. Slice 02 is not accepted or integrated.

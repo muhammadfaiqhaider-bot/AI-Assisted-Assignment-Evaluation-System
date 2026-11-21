@@ -55,6 +55,7 @@ export function AuthProvider({ children }) {
 
   const value = useMemo(() => ({
     user,
+    csrfToken,
     isLoading,
     bootstrapError,
     register,

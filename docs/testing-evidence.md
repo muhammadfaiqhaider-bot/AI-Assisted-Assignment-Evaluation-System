@@ -376,6 +376,246 @@ Not Run.
 - **Evidence or notes:** TBD; record the configured origins, not secrets.
 - **Bug/reference, if applicable:** TBD.
 
+## S02 — Classroom Management
+
+### S02 test run record
+
+- **Run date:** 2026-11-21; rerun requested by the student on the same date.
+- **Environment:** Windows; Node.js `v24.11.1`; npm `11.6.2`; Vite
+  `6.4.6`; branch `feature/slice-02-classroom-management`.
+- **Command:** `node --test --test-reporter=tap backend/test/classrooms.test.js`
+- **Preconditions:** Backend and frontend dependencies had been installed
+  from their existing lockfiles. The focused tests start an ephemeral local
+  HTTP server; they do not need a PostgreSQL service or `.env`.
+- **Test boundary:** The suite mounts the real classroom router,
+  controller, service and authentication/role middleware. It supplies
+  test-only sessions, a test user repository and an in-memory classroom
+  repository. It does **not** start the production `app.js`, exercise
+  `express-session`/PostgreSQL session storage, or verify database
+  persistence.
+- **Overall result:** **8 passed, 0 failed, 0 skipped**; TAP-reported
+  duration `362.9557 ms`.
+- **Raw TAP summary from the rerun:**
+
+  ```text
+  1..8
+  # tests 8
+  # suites 0
+  # pass 8
+  # fail 0
+  # cancelled 0
+  # skipped 0
+  # todo 0
+  # duration_ms 362.9557
+  ```
+
+### S02-T01 — Create classrooms and validate input / roles
+
+- **Requirement being tested:** PRD FR-02; only an authenticated Teacher
+  can create a named classroom.
+- **Test description:** Exercise classroom creation, trimming and required
+  name validation, generated code shape, and Student role rejection.
+- **Preconditions:** Test HTTP server is listening; the test session
+  adapter maps fixed Teacher and Student sessions to their corresponding
+  test users.
+- **Test steps:** POST a classroom name with surrounding spaces; POST a
+  whitespace-only name; attempt classroom creation as a Student.
+- **Expected result:** Valid creation returns `201`, a trimmed name, an
+  empty member count and a valid 10-character code. Blank names return
+  `400`; Students receive `403` for teacher-only creation.
+- **Actual result:** Pass — all three status codes and returned fields
+  matched the expected results.
+- **Status:** Pass.
+- **Evidence or notes:** Automated test in
+  [classrooms.test.js](../backend/test/classrooms.test.js),
+  `creates teacher-owned classrooms and validates names and role access`.
+- **Bug/reference, if applicable:** None observed in this test.
+
+### S02-T02 — Join a classroom and enforce detail visibility
+
+- **Requirement being tested:** PRD FR-02 / FR-03; a Student joins using a
+  valid code, and classroom data is scoped to owners and members.
+- **Test description:** Check invalid, lowercase-valid and duplicate join
+  codes, plus the visibility of classroom details for a Teacher, a member
+  Student and a different Teacher.
+- **Preconditions:** A Teacher has created a classroom; test Teacher and
+  Student sessions are available.
+- **Test steps:** Submit a malformed code; join with the valid code in
+  lowercase; attempt the same join again; fetch owner details, member
+  details and details as a non-owning Teacher.
+- **Expected result:** Invalid code returns `404`; valid normalized code
+  joins successfully; duplicate membership returns `409`. The owner sees
+  the roster and code, a joined Student sees neither, and a non-owning
+  Teacher cannot access the classroom.
+- **Actual result:** Pass — invalid/duplicate joins returned `404`/`409`,
+  the lowercase code joined successfully, owner details included the
+  member email, Student details omitted code and roster, and the other
+  Teacher received `404`.
+- **Status:** Pass.
+- **Evidence or notes:** Automated test in
+  [classrooms.test.js](../backend/test/classrooms.test.js),
+  `students join by code while classroom details remain scoped to members`.
+- **Bug/reference, if applicable:** None observed in this test.
+
+### S02-T03 — Rename a classroom with owner authorization
+
+- **Requirement being tested:** PRD FR-02; classroom management is
+  restricted to its owning Teacher.
+- **Test description:** Verify owner rename succeeds and Student/other
+  Teacher attempts are denied.
+- **Preconditions:** A classroom exists and the test has owner, second
+  Teacher and Student sessions.
+- **Test steps:** PATCH the classroom name as the owner; repeat as another
+  Teacher and as a Student.
+- **Expected result:** The owner receives `200` with the updated name;
+  the other Teacher receives `404`; the Student receives `403`.
+- **Actual result:** Pass — responses were `200`, `404` and `403`
+  respectively; the name was changed only by the owner request.
+- **Status:** Pass.
+- **Evidence or notes:** Automated test in
+  [classrooms.test.js](../backend/test/classrooms.test.js),
+  `teachers can rename classrooms but cannot manage another teacher’s classroom`.
+- **Bug/reference, if applicable:** None observed in this test.
+
+### S02-T04 — Regenerate a join code
+
+- **Requirement being tested:** PRD FR-03; regeneration invalidates the
+  prior code without removing existing members.
+- **Test description:** Join with the original code, regenerate it, then
+  test both codes and inspect membership.
+- **Preconditions:** A Teacher-owned classroom and two Student test
+  sessions are available.
+- **Test steps:** Join the first Student; POST to the classroom's
+  `/join-code` endpoint; try the old code as the second Student; join with
+  the replacement code; fetch the owner's classroom details.
+- **Expected result:** Regeneration returns a different code. The old code
+  is rejected, the new code is accepted and the first Student remains a
+  member.
+- **Actual result:** Pass — old code returned `404`; the replacement
+  code joined the second Student; owner details contained both members
+  and `memberCount` was `2`.
+- **Status:** Pass.
+- **Evidence or notes:** Automated test in
+  [classrooms.test.js](../backend/test/classrooms.test.js),
+  `regenerating a code invalidates it without removing existing members`.
+- **Bug/reference, if applicable:** None observed in this test.
+
+### S02-T05 — Remove a Student or leave a classroom
+
+- **Requirement being tested:** PRD FR-03; Teachers can remove a member,
+  Students can leave, and membership removal does not grant continued
+  access.
+- **Test description:** Create two memberships, remove one as Teacher,
+  have the other Student leave, then verify the former members no longer
+  have membership-scoped access.
+- **Preconditions:** A Teacher-owned classroom and two Student sessions
+  are available.
+- **Test steps:** Join both Students; DELETE one Student's membership as
+  the owner; DELETE the other Student's own membership; inspect the
+  teacher's member count; request details and attempt to leave again as
+  the former members.
+- **Expected result:** Removal and leave return `204`; both operations
+  remove only membership rows. A removed Student cannot access
+  membership-scoped details, and a repeated leave returns `404`.
+- **Actual result:** Pass — both mutations returned `204`, member count
+  became zero, former-member detail requests returned `404`, and repeated
+  leave returned `404`.
+- **Status:** Pass.
+- **Evidence or notes:** The in-memory test repository tracks memberships
+  only; this test does not inspect academic-record tables. The production
+  implementation's persistence behavior still requires database
+  verification.
+- **Bug/reference, if applicable:** None observed in this test.
+
+### S02-T06 — Require trusted origin and CSRF token
+
+- **Requirement being tested:** ADR-004 and the Slice 02 mutation
+  contract; cookie-authenticated changes require origin and CSRF checks.
+- **Test description:** Attempt teacher classroom creation using an
+  untrusted origin and with the CSRF header omitted.
+- **Preconditions:** A valid test Teacher session and configured trusted
+  origin are supplied by the test setup.
+- **Test steps:** POST with an untrusted Origin and valid CSRF token; POST
+  with trusted Origin and no CSRF token.
+- **Expected result:** Both requests are rejected with `403`; the
+  respective error codes identify invalid origin and invalid CSRF token.
+- **Actual result:** Pass — responses returned `403 INVALID_ORIGIN` and
+  `403 INVALID_CSRF_TOKEN`.
+- **Status:** Pass.
+- **Evidence or notes:** Automated test in
+  [classrooms.test.js](../backend/test/classrooms.test.js),
+  `state-changing classroom requests require trusted origin and session CSRF proof`.
+- **Bug/reference, if applicable:** None observed in this test.
+
+### S02-T07 — Validate generated join-code format
+
+- **Requirement being tested:** Slice 02 join-code contract; generated
+  codes use the documented fixed-length, ambiguity-reduced alphabet.
+- **Test description:** Call the code generator and validate length and
+  allowed characters.
+- **Preconditions:** Node.js cryptographic random generator is available.
+- **Test steps:** Generate one code; assert length is 10 and characters
+  match `[A-HJ-NP-Z2-9]`.
+- **Expected result:** The generated code matches the exact length and
+  alphabet.
+- **Actual result:** Pass — both assertions succeeded.
+- **Status:** Pass.
+- **Evidence or notes:** Automated test in
+  [classrooms.test.js](../backend/test/classrooms.test.js),
+  `generated join codes use the documented fixed-length alphabet`.
+- **Bug/reference, if applicable:** None observed in this test.
+
+### S02-T08 — Retry collisions and avoid reusing the current code
+
+- **Requirement being tested:** Classroom join codes remain unique, and
+  regeneration changes the code.
+- **Test description:** Feed a deterministic sequence containing a
+  duplicate code and the classroom's existing code to the generator.
+- **Preconditions:** The test uses an in-memory repository that simulates
+  PostgreSQL unique-constraint violations for duplicate codes.
+- **Test steps:** Create one classroom; attempt another creation with a
+  colliding code followed by a unique code; request regeneration with the
+  current code followed by a new code.
+- **Expected result:** The service retries the duplicate code, creates
+  the next classroom with a unique code, skips the current code during
+  regeneration and returns a new code.
+- **Actual result:** Pass — creation retried the collision and
+  regeneration returned a different code.
+- **Status:** Pass.
+- **Evidence or notes:** Automated test in
+  [classrooms.test.js](../backend/test/classrooms.test.js),
+  `retries code collisions and never reuses a classroom’s current code`.
+- **Bug/reference, if applicable:** None observed in this test.
+
+### S02 frontend build evidence
+
+- **Run date:** 2026-11-21.
+- **Command:** `npm run build:frontend`.
+- **Expected result:** Vite builds the React app and emits production
+  assets without compilation errors.
+- **Actual result:** Pass — Vite `6.4.6` transformed 48 modules and wrote
+  `frontend/dist/index.html`, CSS and JavaScript bundles.
+- **Status:** Pass for build only; this is not browser or end-to-end UI
+  evidence.
+
+### S02 verification limitations
+
+- **PostgreSQL migration and persistence:** Not Run. PostgreSQL was not
+  listening on localhost, `psql` was unavailable, and no local
+  `backend/.env` database configuration existed. Do not treat the
+  in-memory API tests as database integration evidence. The S02 migration
+  file has not been applied to PostgreSQL.
+- **Full backend suite / S01 regression suite:** Not Run; the existing S01
+  suite applies migrations and requires a configured PostgreSQL database.
+- **Browser and end-to-end UI checks:** Not Run. The production build
+  verifies compilation but does not exercise browser interactions.
+- **Dependency installation:** `npm ci --prefix backend` and
+  `npm ci --prefix frontend` completed with zero reported vulnerabilities.
+- **Static checks:** `node --check` passed for backend source, tests and
+  scripts; `git diff --check` passed.
+- **Human review and acceptance:** Pending. The Slice 02 work is not
+  accepted or integrated until reviewed and verified against PostgreSQL.
+
 ## Later-slice proposed authorization tests
 
 These cases are not part of S01. Keep them **Not Run** until a later slice

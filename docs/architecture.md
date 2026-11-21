@@ -395,6 +395,26 @@ implementation task):
 
 These are proposed route examples, not a finalized API contract.
 
+### Implemented S02 classroom endpoints
+
+The Slice 02 classroom API currently provides:
+
+| Method | Endpoint | Access and purpose |
+|---|---|---|
+| `POST` | `/api/classrooms` | Teacher creates a classroom; response includes its generated join code. |
+| `GET` | `/api/classrooms` | Lists classrooms owned by the teacher or joined by the student. |
+| `GET` | `/api/classrooms/:id` | Owner sees the join code and member roster; a member sees only classroom details. |
+| `POST` | `/api/classrooms/join` | Student joins using a valid code. |
+| `PATCH` | `/api/classrooms/:id` | Owning teacher renames a classroom. |
+| `POST` | `/api/classrooms/:id/join-code` | Owning teacher regenerates the code; current members are retained. |
+| `DELETE` | `/api/classrooms/:id/members/:studentId` | Owning teacher removes a student's membership. |
+| `DELETE` | `/api/classrooms/:id/membership` | Student leaves a classroom. |
+
+All endpoints require an authenticated session. Mutating requests also
+require the trusted frontend origin and the session-associated
+`X-CSRF-Token`. Classroom membership changes delete only membership rows;
+they do not delete user or academic records.
+
 ## 12. Security controls
 
 -   Hash passwords using an appropriate password-hashing library.

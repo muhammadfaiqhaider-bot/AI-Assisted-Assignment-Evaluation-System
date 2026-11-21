@@ -169,9 +169,154 @@ a:hover {
   width: 100%;
 }
 
+.dashboard-link {
+  margin: 1.5rem 0 0;
+  text-align: center;
+}
+
+.classrooms-page {
+  width: min(100%, 58rem);
+  padding: 2rem;
+  border: 1px solid #e1e6f0;
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 1.25rem 3.5rem rgba(26, 42, 84, 0.1);
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.page-header h1 {
+  margin-bottom: 0;
+}
+
+.classroom-panel {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid #e1e6f0;
+  border-radius: 0.9rem;
+  background: #fff;
+}
+
+.classroom-panel > h2,
+.classroom-card h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+}
+
+.classroom-create-form {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+.classroom-create-form label {
+  grid-column: 1 / -1;
+}
+
+.classroom-create-form .button {
+  margin-top: 0;
+}
+
+.classroom-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+
+.classroom-card {
+  min-width: 0;
+  padding: 1.1rem;
+  border: 1px solid #e1e6f0;
+  border-radius: 0.8rem;
+  background: #fbfcff;
+}
+
+.classroom-card h3 {
+  margin: 1.25rem 0 0.5rem;
+  font-size: 1rem;
+}
+
+.classroom-card .button {
+  margin-top: 0;
+}
+
+.classroom-name-form {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.classroom-name-form label {
+  grid-column: 1 / -1;
+}
+
+.classroom-code {
+  margin: 1rem 0 0.25rem;
+  color: #34415d;
+}
+
+.classroom-code strong {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.25rem 0.45rem;
+  border-radius: 0.35rem;
+  color: #17213a;
+  background: #e9edf7;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.08em;
+}
+
+.classroom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.member-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.member-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.text-button {
+  flex: 0 0 auto;
+  padding: 0.25rem 0;
+  border: 0;
+  color: #a52e37;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
 @media (max-width: 480px) {
   .auth-card,
-  .landing-card {
+  .landing-card,
+  .classrooms-page {
     padding: 1.6rem;
+  }
+
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .classroom-create-form {
+    grid-template-columns: 1fr;
   }
 }

@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import RoleLandingPage from './components/RoleLandingPage.jsx';
 import { useAuth } from './context/AuthContext.jsx';
+import ClassroomsPage from './pages/ClassroomsPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 
@@ -34,10 +35,26 @@ export default function App() {
           )}
         />
         <Route
+          path="/teacher/classrooms"
+          element={(
+            <ProtectedRoute allowedRole="Teacher">
+              <ClassroomsPage />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
           path="/student"
           element={(
             <ProtectedRoute allowedRole="Student">
               <RoleLandingPage role="Student" />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/student/classrooms"
+          element={(
+            <ProtectedRoute allowedRole="Student">
+              <ClassroomsPage />
             </ProtectedRoute>
           )}
         />

@@ -64,3 +64,48 @@ export function getCurrentUser() {
 export function logout(csrfToken) {
   return request('/api/auth/logout', { method: 'POST', csrfToken });
 }
+
+export function listClassrooms() {
+  return request('/api/classrooms');
+}
+
+export function getClassroom(classroomId) {
+  return request(`/api/classrooms/${encodeURIComponent(classroomId)}`);
+}
+
+export function createClassroom(classroom, csrfToken) {
+  return request('/api/classrooms', { method: 'POST', body: classroom, csrfToken });
+}
+
+export function joinClassroom(payload, csrfToken) {
+  return request('/api/classrooms/join', { method: 'POST', body: payload, csrfToken });
+}
+
+export function renameClassroom(classroomId, payload, csrfToken) {
+  return request(`/api/classrooms/${encodeURIComponent(classroomId)}`, {
+    method: 'PATCH',
+    body: payload,
+    csrfToken,
+  });
+}
+
+export function regenerateClassroomCode(classroomId, csrfToken) {
+  return request(`/api/classrooms/${encodeURIComponent(classroomId)}/join-code`, {
+    method: 'POST',
+    csrfToken,
+  });
+}
+
+export function removeClassroomMember(classroomId, studentId, csrfToken) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/members/${encodeURIComponent(studentId)}`,
+    { method: 'DELETE', csrfToken },
+  );
+}
+
+export function leaveClassroom(classroomId, csrfToken) {
+  return request(`/api/classrooms/${encodeURIComponent(classroomId)}/membership`, {
+    method: 'DELETE',
+    csrfToken,
+  });
+}

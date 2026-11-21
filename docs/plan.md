@@ -1,8 +1,8 @@
 # Development Plan
 
 **Project:** AI-Assisted Rubric-Based Assignment Evaluation System  
-**Plan version:** v04  
-**Position:** Confirmed Slice 01 planning baseline; prepared before Slice 01 implementation
+**Plan version:** v05
+**Position:** Slice 01 implementation is complete; Slice 02 implementation is complete, with database verification and human review pending
 
 This is the living development plan. Statuses describe actual progress; a
 slice is not complete until implementation, verification and human review
@@ -74,10 +74,10 @@ Record the selected mode and rationale in [workflow-evidence.md](./workflow-evid
 These are initial planned slices and may be refined when implementation
 reveals necessary changes.
 
-| ID | Slice | Main outcome | Initial status |
+| ID | Slice | Main outcome | Current status |
 |---|---|---|---|
-| S01 | Registration and Login | Users can register, log in, access role-appropriate pages and log out. | Not Started |
-| S02 | Classroom Management | Teachers create classrooms and students join through classroom codes. | Not Started |
+| S01 | Registration and Login | Users can register, log in, access role-appropriate pages and log out. | Implementation complete; human review pending |
+| S02 | Classroom Management | Teachers manage classrooms and students join through classroom codes. | Implementation complete; database verification and human review pending |
 | S03 | Assignment and Rubric Management | Teachers create assignments, define rubrics and manage assignment details. | Not Started |
 | S04 | Student Submission | Students submit supported documents before the deadline. | Not Started |
 | S05 | AI Evaluation Pipeline | Documents are extracted, evaluated against rubrics and results are stored. | Not Started |
@@ -87,10 +87,9 @@ reveals necessary changes.
 
 ## D. Slice tracking
 
-The initial criteria below are planning statements, not claims that any
-functionality exists. Refine and agree the detailed acceptance criteria and
-tests before asking AI to implement each slice. All member assignments
-remain **TBD** until confirmed by the group.
+The criteria below distinguish planned work from implemented and verified
+behavior. Member assignments for unstarted slices remain **TBD** until
+confirmed by the group.
 
 ### S01 — Registration and Login
 
@@ -177,42 +176,70 @@ remain **TBD** until confirmed by the group.
     and any additional profile fields are implementation-level details to
     settle without changing the confirmed contract.
 - **Password hashing:** Use the npm `argon2` package with Argon2id for
-  password hashing. This is the confirmed choice. Select and verify
-  appropriate parameters and platform compatibility during implementation.
-  The package has not been installed or added to a package manifest.
-- **Testing approach:** Use the proposed S01 cases in
-  [testing-evidence.md](./testing-evidence.md): backend registration and
-  login validation, password storage and response inspection, session
-  lifecycle and cookie behavior, CSRF, trusted-origin validation on
-  state-changing authentication endpoints, unauthenticated requests, and
-  frontend role routing. Role-tampering and unauthorized-role tests are
-  retained as later-slice proposals until a suitable role-protected backend
-  endpoint exists. Run applicable unit, API/integration and frontend tests
-  once implementation exists; all proposed cases remain Not Run.
+  password hashing. This confirmed choice is implemented with the Argon2id
+  parameters recorded in [testing-evidence.md](./testing-evidence.md).
+- **Testing approach:** The S01 integration and frontend evidence, including
+  the HTTPS cookie scenario that remains Not Run, is recorded in
+  [testing-evidence.md](./testing-evidence.md). Role-tampering and
+  unauthorized-role tests remain later-slice proposals until a suitable
+  role-protected operation exists.
 - **HITL/AFK decision:** HITL.
 - **Reason for HITL:** Authentication and session management are
   security-sensitive and require human inspection and approval.
-- **Current status:** Not Started.
-- **Major dependencies:** No earlier slice dependency. Before implementation,
-  add the approved `argon2` package and provide PostgreSQL-backed session
-  storage plus the confirmed session-associated CSRF and origin-validation
-  configuration.
+- **Current status:** Implementation complete; human review pending.
+- **Major dependencies:** No earlier slice dependency. The approved
+  `argon2` package, PostgreSQL-backed session storage and confirmed
+  session-associated CSRF and origin-validation configuration are
+  implemented.
 - **Integration status:** Not Started.
 
 ### S02 — Classroom Management
 
 - **Objective:** Enable teacher-owned classroom creation and student joining
   using classroom codes.
-- **Responsible member:** TBD — group confirmation needed.
-- **Acceptance criteria (initial):** Teachers can create and manage
-  classrooms; students can join with a valid code; invalid codes are
-  rejected; access respects classroom membership and ownership.
-- **Testing approach:** Service and API tests for creation, joining, invalid
-  codes, membership and ownership.
-- **HITL/AFK decision:** TBD; decide and document before implementation.
-- **Current status:** Not Started.
+- **Responsible member:** Requester-provided member ID `i253125`; confirm
+  the name/ID mapping against the group roster before final attribution.
+- **Acceptance criteria (refined from PRD FR-02 and FR-03):**
+  1. Authenticated teachers can create multiple named classrooms with
+     unique, securely generated joining codes.
+  2. Teachers can list and manage only classrooms they own; students see
+     only classrooms they have joined.
+  3. Students can join with a valid code; invalid codes and duplicate
+     memberships are rejected.
+  4. A classroom owner can rename the classroom, regenerate its code and
+     remove a student. Regeneration invalidates the old code while
+     preserving current memberships.
+  5. A student can leave a classroom. Removing or leaving deletes only
+     the membership record, not academic records.
+  6. The backend enforces roles, ownership and membership. Non-members
+     cannot access classroom details, and students do not receive the
+     owner-only code or roster.
+  7. Authenticated state-changing requests require the configured trusted
+     origin and session-associated CSRF token.
+- **API contract:** `POST /api/classrooms` creates a classroom;
+  `GET /api/classrooms` lists the authenticated user's classrooms;
+  `GET /api/classrooms/:id` returns owner- or member-scoped details;
+  `POST /api/classrooms/join` joins by code; `PATCH /api/classrooms/:id`
+  renames an owned classroom; `POST /api/classrooms/:id/join-code`
+  regenerates its code; `DELETE /api/classrooms/:id/members/:studentId`
+  removes a student; and `DELETE /api/classrooms/:id/membership` lets a
+  student leave. Mutations require the trusted Origin and
+  `X-CSRF-Token`.
+- **Testing approach:** Focused API tests cover teacher creation and
+  validation, role and ownership enforcement, valid/invalid/duplicate
+  joins, member-only visibility, code regeneration, member removal/leave,
+  origin and CSRF checks. PostgreSQL migration and persistence tests remain
+  required in a configured local database.
+- **HITL/AFK decision:** HITL.
+- **Reason for HITL:** Classroom codes and membership determine access to
+  future academic records; a human must review backend authorization and
+  the database migration.
+- **Current status:** Implementation complete; focused API tests and
+  frontend build pass. PostgreSQL migration/integration verification and
+  human review are pending.
 - **Major dependencies:** S01.
-- **Integration status:** Not Started.
+- **Integration status:** Not committed or pushed; on branch
+  `feature/slice-02-classroom-management`.
 
 ### S03 — Assignment and Rubric Management
 
@@ -307,8 +334,11 @@ remain **TBD** until confirmed by the group.
 
 ## E. Current development position
 
-- We are preparing documentation before implementation.
-- The next planned implementation is **S01: Registration and Login**.
+- S01 implementation is complete; its human review remains pending.
+- S02 implementation is complete and has focused test evidence; database
+  migration/integration verification and human review remain pending.
+- The next planned implementation is **S03: Assignment and Rubric Management**,
+  after S02 is verified and reviewed.
 - No slice should be marked complete without implementation, verification
   and human review.
 - Status changes must reflect actual progress; proposed tests are not test
@@ -331,8 +361,9 @@ remain **TBD** until confirmed by the group.
 The original initial snapshot remains
 [plan-v01.md](./plan-history/plan-v01.md), the prior refinements remain
 [plan-v02.md](./plan-history/plan-v02.md) and
-[plan-v03.md](./plan-history/plan-v03.md), and this human-reviewed S01
-refinement is recorded in [plan-v04.md](./plan-history/plan-v04.md). Keep
-all versioned snapshots as historical records; do not overwrite an existing
-snapshot. For a meaningful future plan change, create a new versioned
-snapshot and keep this file as the latest living plan.
+[plan-v03.md](./plan-history/plan-v03.md), and the S01 planning baseline is
+recorded in [plan-v04.md](./plan-history/plan-v04.md). This S02 status and
+acceptance refinement is recorded in [plan-v05.md](./plan-history/plan-v05.md).
+Keep all versioned snapshots as historical records; do not overwrite an
+existing snapshot. For a meaningful future plan change, create a new
+versioned snapshot and keep this file as the latest living plan.
