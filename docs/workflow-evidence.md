@@ -219,8 +219,8 @@ is pending; the slice is not accepted or integrated.
 - **Integration and Git commit/PR reference:** Branch
   `feature/slice-03-assignment-rubric-management`; code commit `a68556c`
   ("S03: assignment and rubric management"); fix commit `0205a4e`
-  ("S03: fix student rubric display and deadline time zone"); pull request:
-  not yet opened.
-- **Final slice status:** Implementation complete and verified locally; pull
-  request and teammate review pending. S03 is not yet merged.
-  
+  ("S03: fix student rubric display and deadline time zone"); docs commit
+  `beccd62`; pull request #PR, merged into `main` on 2026-11-21.
+- **Final slice status:** Implementation complete and verified locally;
+  merged to `main` via PR #PR on 2026-11-21 after review by the slice owner
+  (no separate teammate review recorded).

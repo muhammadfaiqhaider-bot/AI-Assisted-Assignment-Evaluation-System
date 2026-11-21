@@ -1,8 +1,8 @@
 # Development Plan
 
 **Project:** AI-Assisted Rubric-Based Assignment Evaluation System  
-**Plan version:** v06
-**Position:** Slices 01–03 implementation complete; S03 verified locally, review and merge pending
+**Plan version:** v07
+**Position:** **Position:** Slices 01–03 implemented; S03 merged to main
 
 This is the living development plan. Statuses describe actual progress; a
 slice is not complete until implementation, verification and human review
@@ -78,7 +78,7 @@ reveals necessary changes.
 |---|---|---|---|
 | S01 | Registration and Login | Users can register, log in, access role-appropriate pages and log out. | Implementation complete; human review pending |
 | S02 | Classroom Management | Teachers manage classrooms and students join through classroom codes. | Implementation complete; database verification and human review pending |
-| S03 | Assignment and Rubric Management | Teachers create assignments, define rubrics and manage assignment details. | Implementation complete; verified locally; review and merge pending |
+| S03 | Assignment and Rubric Management | Teachers create assignments, define rubrics and manage assignment details. | verified locally;Implementation complete; merged to main |
 | S04 | Student Submission | Students submit supported documents before the deadline. | Not Started |
 | S05 | AI Evaluation Pipeline | Documents are extracted, evaluated against rubrics and results are stored. | Not Started |
 | S06 | Teacher Review | Teachers inspect AI suggestions, explanations and edit marks. | Not Started |
@@ -274,12 +274,12 @@ confirmed by the group.
 - **HITL/AFK decision:** HITL.
 - **Reason for HITL:** Ownership, atomic rubric updates and lock behaviour
   are security-sensitive; human review required.
-- **Current status:** Implementation complete; verified locally; review and
-  merge pending.
+- **Current status:** Implementation complete; verified locally; merged to
+  main.
 - **Major dependencies:** S01, S02.
 - **Integration status:** Branch
   `feature/slice-03-assignment-rubric-management`, commits `a68556c` and
-  `0205a4e`; PR not yet opened.
+  `0205a4e`; merged to main via PR #PR on 2026-11-21.
 - **Scope note:** Slice 04 (student submission) is under group discussion.
   The rubric lock is implemented and tested at service level but can only be
   demonstrated end to end once submissions exist.
@@ -395,3 +395,4 @@ acceptance refinement is recorded in [plan-v05.md](./plan-history/plan-v05.md).
 Keep all versioned snapshots as historical records; do not overwrite an
 existing snapshot. For a meaningful future plan change, create a new
 versioned snapshot and keep this file as the latest living plan.
+The S03 merge status update is recorded in [plan-v07.md](./plan-history/plan-v07.md).
