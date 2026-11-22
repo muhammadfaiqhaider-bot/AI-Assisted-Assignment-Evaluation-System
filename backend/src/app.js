@@ -19,6 +19,10 @@ const submissionRepository = require('./repositories/submissionRepository');
 const { createSubmissionService } = require('./services/submissionService');
 const createSubmissionController = require('./controllers/submissionController');
 const createSubmissionRouter = require('./routes/submissionRoutes');
+const evaluationRepository = require('./repositories/evaluationRepository');
+const evaluationControllerFactory = require('./controllers/evaluationController');
+const createEvaluationRouter = require('./routes/evaluationRoutes');
+const { createEvaluationService } = require('./services/evaluationService');
 const { getTrustedOrigins } = require('./middleware/requestSecurity');
 
 function getFrontendOrigin() {
@@ -80,6 +84,16 @@ const submissionController = createSubmissionController(submissionService);
 app.use(
   '/api/classrooms',
   createSubmissionRouter(submissionController, userRepository, trustedOrigins),
+);
+const evaluationService = createEvaluationService(
+  evaluationRepository,
+  assignmentRepository,
+  classroomRepository,
+);
+const evaluationController = evaluationControllerFactory(evaluationService);
+app.use(
+  '/api/classrooms',
+  createEvaluationRouter(evaluationController, userRepository),
 );
 
 app.use((req, res, next) => {

@@ -209,8 +209,11 @@ included initially. Scanned PDFs, empty documents and unreadable files
 are flagged for manual grading. The original student document is not
 sent to Gemini.
 
-Candidate extraction libraries must be checked for current compatibility
-and tested with representative files before implementation selection.
+The implementation uses `pdfjs-dist` for PDF, `mammoth` for DOCX and
+`word-extractor` for legacy DOC files. Automated tests exercise real
+synthetic PDF and DOCX documents and verify DOC parser dispatch. Extracted
+text is normalized and limited to 200,000 characters; unsupported,
+unreadable, empty and oversized results are sent to manual attention.
 
 ### 7.6 AI evaluation
 
@@ -219,6 +222,15 @@ initial adapter communicates with Gemini. It receives extracted text and
 rubric data, not the original uploaded file. The response is parsed and
 validated server-side. Invalid structure, invalid marks, provider
 failures and unreadable input are flagged for manual grading.
+
+The default provider model is `gemini-2.5-flash` and can be overridden
+through `GEMINI_MODEL`; credentials are read from `GEMINI_API_KEY`. The
+adapter requests JSON with one criterion ID, suggested mark and
+explanation per rubric criterion. The backend requires exact criterion
+coverage, bounds and decimal precision, then calculates the total from
+the validated marks. AI suggestions are stored separately from teacher
+final marks. The teacher-only S05 status API does not expose marks or
+explanations.
 
 The provider adapter isolates provider-specific request/response
 handling. The design does not promise automatic multi-provider failover.
@@ -275,7 +287,7 @@ normalization should be finalized during database implementation.
   Submissions                         Accepted versions, timestamps and
                                       private file metadata
 
-  ProcessingJobs                      Background job status, attempts,
+  EvaluationJobs                      Background job status, attempts,
                                       lease and error information
 
   Evaluations                         Parent AI evaluation record for a
@@ -297,7 +309,7 @@ has one rubric definition composed of criteria. - A student may have
 multiple accepted submission versions for an assignment. - An evaluation
 refers to the selected submission version. - An evaluation has
 criterion-level AI results. - A final result has criterion-level teacher
-marks. - Processing jobs refer to the work they process. - Use foreign
+marks. - Evaluation jobs refer to one submission version. - Use foreign
 keys, unique constraints, NOT NULL constraints and CHECK constraints
 alongside backend validation. - Academic records must not be
 cascade-deleted merely because a student leaves or is removed from a
@@ -320,17 +332,23 @@ version.
 
 ## 10. Background job processing and recovery
 
-Jobs are persisted in PostgreSQL with fields such as: - `job_id` -
-`submission_id` - `status` - `attempt_count` - `locked_until` -
-`last_error` - `created_at` - `completed_at`
+S05 persists evaluation jobs in PostgreSQL with submission, assignment
+and student references; status; attempt count; availability time;
+lease expiry/token; safe error code/message; and lifecycle timestamps.
+An accepted submission and its queued job are written in one database
+transaction.
 
-Initial worker configuration: - Two concurrent jobs, configurable. - Up
-to three attempts for temporary failures. - Permanent/unreadable
-failures become `Needs Manual Grading`. - Workers atomically claim
-jobs. - Expired processing leases can be reclaimed after a crash. -
-Duplicate active jobs and duplicate saved evaluation records are
-prevented. - Startup does not blindly reset every Processing job; only
-expired claims are eligible for recovery.
+The in-process worker defaults to two concurrent jobs and a five-second
+poll interval; concurrency, poll interval and lease duration are
+configurable. Jobs are not claimable until the assignment deadline has
+passed and the rubric is locked. Atomic `FOR UPDATE SKIP LOCKED`
+claiming limits work to one lease. Temporary failures are retried up to
+three attempts with capped exponential delay. Expired leases are
+reclaimed after restart; expired final attempts and permanent failures
+become `needs_attention`. A newer accepted submission supersedes old
+jobs. Before saving, the repository rechecks the lease, deadline,
+submission version and rubric in a transaction. Unique constraints
+prevent duplicate job/evaluation persistence.
 
 Exactly-once external AI requests cannot be guaranteed if the provider
 responds and the process crashes before persistence. The application
@@ -401,6 +419,34 @@ implementation task):
 
 These are proposed route examples, not a finalized API contract.
 
+### Implemented S05 evaluation status endpoint
+
+| Method | Endpoint | Access and purpose |
+|---|---|---|
+| `GET` | `/api/classrooms/:classroomId/assignments/:assignmentId/evaluations` | Owning Teacher only; returns each enrolled student's latest submission ID, evaluation status and sanitized error details, never AI marks or explanations. |
+
+Example success response:
+
+```json
+{
+  "students": [
+    {
+      "studentId": "42",
+      "email": "student@example.test",
+      "submissionId": "105",
+      "status": "ready_for_review",
+      "errorCode": null,
+      "errorMessage": null,
+      "completedAt": "2026-11-22T12:00:00.000Z"
+    }
+  ]
+}
+```
+
+Rows without an eligible submission use `no_submission`; failures use
+`needs_attention`. Students cannot access this endpoint. Criterion
+suggestions remain for S06.
+
 ### Implemented S02 classroom endpoints
 
 The Slice 02 classroom API currently provides:
@@ -444,17 +490,19 @@ they do not delete user or academic records.
 ### Unit tests
 
 Test rubric calculations, mark validation, deadline rules, release
-gating and authorization/business rules.
+gating, authorization/business rules, document extraction and mocked
+provider/worker behavior.
 
 ### Integration tests
 
 Test Express APIs with PostgreSQL, sessions, uploads, ownership checks,
-classroom membership and database constraints.
+classroom membership, evaluation job lifecycle and database constraints.
 
 ### Worker tests
 
-Test document extraction, mocked AI success/failure, timeouts, retries,
-crash recovery, stale-version rejection and duplicate prevention.
+Test PDF/DOC/DOCX extraction, mocked AI success/failure, invalid output,
+timeouts, retries, expired-lease recovery, deadline gating, stale-version
+rejection and duplicate prevention. Routine tests must not call Gemini.
 
 ### Performance tests
 
@@ -473,7 +521,10 @@ Persistent local file storage. - One backend process with in-process
 workers. - Separate frontend/backend source folders. - React production
 build served by Express if using a same-origin deployment. - Environment
 variables such as `DATABASE_URL`, `SESSION_SECRET`, `GEMINI_API_KEY`,
-`UPLOAD_DIR` and `PORT`. - `.env` excluded from Git.
+`GEMINI_MODEL`, `SUBMISSION_STORAGE_DIR`, `EVALUATION_WORKER_CONCURRENCY`,
+`EVALUATION_POLL_INTERVAL_MS`, `EVALUATION_JOB_LEASE_MS` and `PORT`.
+Defaults are documented in `backend/.env.example`; `.env` is excluded
+from Git.
 
 Cloud provider and production hosting are not yet selected. A future
 multi-instance deployment may require managed PostgreSQL, shared object

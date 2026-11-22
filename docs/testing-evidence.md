@@ -831,3 +831,64 @@ implements a suitable role-protected backend endpoint.
 - **Full backend suite:** 34 passed, 0 failed, 2 PostgreSQL integration tests
   skipped in the no-`--env-file` invocation.
 - **Frontend production build:** passed.
+
+## S05 — AI-Assisted Evaluation
+
+### S05 test run record
+
+- **Run date:** 2026-11-22.
+- **Branch:** `s05-ai-evaluation`, based on `origin/main` at `aed0104`.
+- **Migration command:** `npm --prefix backend run migrate` — migrations
+  001–005 applied successfully, including `005_create_s05_evaluations.sql`.
+- **Focused S05 command:** `npm --prefix backend run test:evaluations:postgres`
+  — 14 passed, 0 failed, 0 skipped. The suite uses synthetic documents and
+  mocked Gemini/provider responses; it makes no live Gemini request.
+- **S04 PostgreSQL regression command:**
+  `npm --prefix backend run test:submissions:postgres` — 9 passed, 0 failed,
+  0 skipped.
+- **Full backend command:** From `backend`, run
+  `node --env-file=.env --test --test-concurrency=1` — 50 passed, 0 failed,
+  0 skipped. This includes the PostgreSQL-backed S01–S05 integration tests.
+- **Database workflow coverage:** Accepted submissions enqueue jobs through
+  the S04 transaction; the worker cannot claim before the deadline; a
+  superseded job cannot persist; duplicate completion does not create a
+  second evaluation; an expired lease is reclaimed; the latest submission
+  is evaluated; evaluation and criterion rows persist with a server-
+  calculated total; teacher status output excludes marks.
+
+### S05 automated test cases
+
+- **S05-T01 — Document extraction:** Generated PDF and DOCX text was
+  extracted locally. DOC parser selection was tested with an injected
+  parser. **Pass.** No representative legacy DOC binary fixture was
+  available.
+- **S05-T02 — Unreadable/invalid documents:** Malformed PDF and DOC,
+  empty extracted text, and over-limit text were rejected with explicit
+  errors. **Pass.**
+- **S05-T03 — Criterion validation and totals:** Valid marks yielded the
+  exact server total; out-of-range, duplicate, missing, malformed and
+  over-precision output was rejected. **Pass.**
+- **S05-T04 — Provider and worker failures:** Mocked Gemini HTTP 503 and
+  permanent HTTP 400, invalid AI output, exhausted transient retries and
+  unreadable stored content led to retries or `needs_attention` without
+  saved marks. **Pass.**
+- **S05-T05 — Worker recovery and stale jobs:** Unit recovery and
+  PostgreSQL expired-lease recovery passed. A superseded worker completion
+  was rejected. **Pass.**
+- **S05-T06 — PostgreSQL persistence and deadline:** Migration 005,
+  accepted-submission enqueue, pre-deadline claim rejection, latest-version
+  selection, result/criterion persistence and calculated total passed.
+  **Pass.**
+- **S05-T07 — Teacher status access:** Service tests verified owning
+  teacher access, rejection of a different teacher/student, and a response
+  without AI marks. **Pass.**
+
+### S05 limitations and not-run cases
+
+- No Gemini API key was used and no live provider call was made.
+- No real legacy `.doc` binary, OCR, browser workflow or 30-submission
+  performance test was run.
+- No human review, commit, push, pull request or merge has occurred.
+- A permanent Gemini configuration rejection is covered by the worker's
+  generic non-retryable error path, but no real provider configuration was
+  exercised.

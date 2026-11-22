@@ -8,7 +8,9 @@
     "migrate": "node scripts/migrate.js",
     "test": "node --test",
     "test:submissions": "node --test test/submissions.test.js",
-    "test:submissions:postgres": "node --env-file=.env --test test/submissions.test.js"
+    "test:submissions:postgres": "node --env-file=.env --test test/submissions.test.js",
+    "test:evaluations": "node --test test/evaluations.test.js",
+    "test:evaluations:postgres": "node --env-file=.env --test test/evaluations.test.js"
   },
   "dependencies": {
     "argon2": "^0.45.2",
@@ -17,8 +19,11 @@
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "express-session": "^1.19.0",
+    "mammoth": "1.13.0",
     "multer": "^2.5.0",
-    "pg": "^8.23.1"
+    "pdfjs-dist": "6.5.438",
+    "pg": "^8.23.1",
+    "word-extractor": "1.0.4"
   },
   "allowScripts": {
     "argon2@0.45.2": true

@@ -213,6 +213,7 @@ test('PostgreSQL submission migration and repository integration', {
     '002_create_s02_classrooms.sql',
     '003_create_s03_assignments.sql',
     '004_create_s04_submissions.sql',
+    '005_create_s05_evaluations.sql',
   ]) {
     await database.query(fs.readFileSync(
       path.join(__dirname, '..', 'migrations', name),
@@ -232,6 +233,15 @@ test('PostgreSQL submission migration and repository integration', {
 
   t.after(async () => {
     if (assignmentId) {
+      await database.query(
+        `DELETE FROM evaluation_criteria
+         WHERE evaluation_id IN (
+           SELECT id FROM evaluations WHERE assignment_id = $1
+         )`,
+        [assignmentId],
+      );
+      await database.query('DELETE FROM evaluations WHERE assignment_id = $1', [assignmentId]);
+      await database.query('DELETE FROM evaluation_jobs WHERE assignment_id = $1', [assignmentId]);
       await database.query('DELETE FROM submissions WHERE assignment_id = $1', [assignmentId]);
       await database.query('DELETE FROM assignments WHERE id = $1', [assignmentId]);
     }

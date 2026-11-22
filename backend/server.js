@@ -7,9 +7,18 @@ const {
   initializeSubmissionStorage,
   reconcileOrphans,
 } = require('./src/services/submissionStorageService');
+const evaluationRepository = require('./src/repositories/evaluationRepository');
+const { createAiAdapter } = require('./src/services/ai/aiAdapter');
+const { createGeminiAdapter } = require('./src/services/ai/geminiAdapter');
+const { createEvaluationWorker } = require('./src/workers/evaluationWorker');
 
 const port = Number(process.env.PORT) || 3000;
 let server;
+const evaluationWorker = createEvaluationWorker({
+  repository: evaluationRepository,
+  aiAdapter: createAiAdapter(createGeminiAdapter()),
+  initializeStorage: initializeSubmissionStorage,
+});
 
 async function start() {
   const storage = await initializeSubmissionStorage();
@@ -17,26 +26,32 @@ async function start() {
   server = app.listen(port, () => {
     console.log(`Backend listening on port ${port}.`);
   });
+  evaluationWorker.start();
 }
 
 start().catch(async (error) => {
   console.error(`Startup failed: ${error.message}`);
+  await evaluationWorker.stop();
   await database.end().catch((databaseError) => {
     console.error(`Database shutdown failed: ${databaseError.message}`);
   });
   process.exitCode = 1;
 });
 
-function shutdown() {
-  if (!server) {
-    database.end().catch(() => {});
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) {
     return;
   }
-  server.close(() => {
-    database.end().catch((error) => {
-      console.error('Database shutdown failed:', error.message);
-      process.exitCode = 1;
-    });
+  shuttingDown = true;
+  await evaluationWorker.stop();
+
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
+  await database.end().catch((error) => {
+    console.error('Database shutdown failed:', error.message);
+    process.exitCode = 1;
   });
 }
 

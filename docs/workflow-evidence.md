@@ -276,3 +276,73 @@ is pending; the slice is not accepted or integrated.
   valid join with the `127.0.0.1:5173` origin and duplicate-join rejection.
 - **Browser limitation:** The fix was not verified in an interactive Chrome
   browser session in this run.
+
+## S05 — AI-Assisted Evaluation
+
+- **Date:** 2026-11-22.
+- **Responsible member:** i253125 (requester); roster name not independently
+  confirmed.
+- **Requirements and project context loaded:** [PRD.md](./PRD.md),
+  [plan.md](./plan.md), [architecture.md](./architecture.md),
+  [ADRs.md](./ADRs.md), [AGENTS.md](./AGENTS.md), S04 submission
+  implementation and PostgreSQL tests, rubric persistence, current AI
+  adapter placeholder and existing migration conventions.
+- **Refined acceptance criteria:** Transactionally queue accepted S04
+  submissions; defer processing until after deadline and rubric lock; locally
+  extract supported file text; send text and rubric (never original bytes) to
+  Gemini through the adapter; validate every criterion mark and calculate the
+  total server-side; persist suggestions separately; mark failures for
+  attention; recover expired jobs; reject stale/superseded completion; expose
+  status only to the owning teacher without returning marks. S05 does not
+  implement teacher editing or student result release.
+- **AI workflow mode:** HITL.
+- **Reason for choosing the mode:** AI marks are consequential academic
+  suggestions; submission selection, rubric consistency, worker recovery and
+  access control need human review.
+- **AI tool used:** AI assistant using Copilot SDK in VS Code.
+- **AI task/prompt reference:** S05 implementation request in this session;
+  no external issue, pull request or Gemini request.
+- **Implementation plan before coding:** Preserve S01–S04; add the migration
+  and durable job repository; enqueue in the existing S04 submission
+  transaction; implement the in-process lease worker; extract documents
+  locally; implement a Gemini adapter and strict validator; test with
+  synthetic files/mocked provider; update architecture, plan history and
+  evidence.
+- **Important implementation iterations:**
+  1. Connected evaluation-job enqueueing to the existing accepted-submission
+     transaction and made resubmission supersede older jobs.
+  2. Reviewed the first worker scaffold and removed duplicated claimed-job
+     processing paths. Added shutdown waiting for a claim in progress and
+     mapped missing/inaccessible stored files to a visible extraction error.
+  3. The first PostgreSQL stale-job test attempt failed because its fixture
+     moved the deadline backward before the already-submitted file, correctly
+     making it ineligible. A short real-time deadline then proved flaky in
+     the full suite. Replaced both with deterministic synthetic timestamps:
+     an early claim is rejected while the deadline is future, and later
+     timestamps keep each submission before its expired deadline. The final
+     test verifies supersession, delayed stale completion and recovery of an
+     expired latest-job lease without waiting on wall-clock timing.
+  4. Kept Gemini calls mocked; no API key or real student submission was
+     transmitted.
+- **AI output accepted, revised or rejected:** The S05 architecture and
+  implementation approach were followed. The duplicated worker path and
+  invalid test-time deadline manipulation were rejected and revised as
+  described above. Mocked provider output is validated before persistence.
+- **Human reviewer's implementation decision and reasoning:** Pending. No
+  teammate review or acceptance has occurred; do not merge before review.
+- **Tests performed:** See [testing-evidence.md](./testing-evidence.md),
+  S05. Focused S05 and PostgreSQL-backed S04/S05 tests passed. Migrations
+  001–005 applied and the full backend suite passed; no Gemini network call
+  was made.
+- **Known limitations:** No representative legacy binary DOC fixture was
+  available; the DOC parser dispatch is tested with a stub, while PDF and
+  DOCX parsing use generated documents. No live Gemini integration, browser
+  test, OCR, load/performance test or human review was performed. The local
+  environment has no configured Gemini key.
+- **Plan version used:** v10; prior snapshots remain unchanged.
+- **Integration and Git commit/PR reference:** Branch
+  `s05-ai-evaluation`, based on `origin/main` at `aed0104`. The branch
+  already contained commit `227e7b9` before this work. No new commit, push,
+  pull request or merge was made.
+- **Final slice status:** Code and automated verification complete on the
+  separate branch; human review and merge approval pending.

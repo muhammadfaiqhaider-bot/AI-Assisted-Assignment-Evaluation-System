@@ -1,8 +1,9 @@
 # Development Plan
 
 **Project:** AI-Assisted Rubric-Based Assignment Evaluation System  
-**Plan version:** v07
-**Position:** **Position:** Slices 01–03 implemented; S03 merged to main
+**Plan version:** v10
+**Position:** S01–S04 implemented; S05 implementation and automated
+verification complete on `s05-ai-evaluation`, human review pending
 
 This is the living development plan. Statuses describe actual progress; a
 slice is not complete until implementation, verification and human review
@@ -79,8 +80,8 @@ reveals necessary changes.
 | S01 | Registration and Login | Users can register, log in, access role-appropriate pages and log out. | Implementation complete; human review pending |
 | S02 | Classroom Management | Teachers manage classrooms and students join through classroom codes. | Implementation complete; database verification and human review pending |
 | S03 | Assignment and Rubric Management | Teachers create assignments, define rubrics and manage assignment details. | verified locally;Implementation complete; merged to main |
-| S04 | Submission Management | Students submit and resubmit supported documents; teachers view and download submissions. | Implementation complete; verification in progress |
-| S05 | AI Evaluation Pipeline | Documents are extracted, evaluated against rubrics and results are stored. | Not Started |
+| S04 | Submission Management | Students submit and resubmit supported documents; teachers view and download submissions. | Implementation merged to main; browser/human review pending |
+| S05 | AI Evaluation Pipeline | Selected submissions are extracted locally, evaluated against locked rubrics, and persisted for teacher review. | In Progress |
 | S06 | Teacher Review | Teachers inspect AI suggestions, explanations and edit marks. | Not Started |
 | S07 | Final Results and Release | Teachers confirm results and students access released marks. | Not Started |
 | S08 | Integration and Final Quality | Complete integration, error handling, testing, documentation and deployment preparation. | Not Started |
@@ -303,17 +304,62 @@ confirmed by the group.
 
 - **Objective:** Extract document text locally and produce validated,
   rubric-based AI suggestions stored for teacher review.
-- **Responsible member:** TBD — group confirmation needed.
-- **Acceptance criteria (initial):** Eligible submissions can be processed;
-  extracted text and rubric information are used for AI evaluation; results
-  are validated and recorded; failures are visible for follow-up. Original
-  uploaded documents are not sent to the AI provider.
-- **Testing approach:** Unit and worker/integration tests with mocked AI
-  responses, extraction cases, invalid output and failure handling.
-- **HITL/AFK decision:** TBD; decide and document before implementation.
-- **Current status:** Not Started.
+- **Responsible member:** i253125 (requester); group roster name not
+  independently confirmed.
+- **Acceptance criteria (refined from PRD FR-11–FR-14 and FR-12):**
+  1. Accepting a valid S04 submission transactionally creates one durable
+     pending evaluation job. A resubmission makes jobs for prior versions
+     obsolete. Jobs cannot run before the assignment deadline.
+  2. The in-process worker atomically claims due jobs with bounded
+     concurrency and expiring leases. Expired claims are recoverable after
+     restart without resetting live claims.
+  3. Workers read only private stored files and locally extract supported
+     PDF, DOC and DOCX text. OCR is not included; empty, malformed,
+     unsupported or unreadable extracted content is visibly failed.
+  4. The AI Adapter sends extracted text and the assignment's locked rubric
+     to Gemini; original files and storage paths are never sent.
+  5. AI output contains exactly one criterion result for every rubric
+     criterion. Marks are finite, non-negative and no greater than the
+     criterion maximum; explanations are present; the stored total is
+     calculated from criterion marks.
+  6. Valid suggestions and criterion-level explanations are persisted
+     separately from final marks and become Ready for teacher review.
+     S05 does not implement editing, final results or student-facing
+     evaluation data.
+  7. Permanent extraction/configuration/validation failures and exhausted
+     transient failures become Error / Needs attention with safe,
+     actionable error information and no saved marks.
+  8. Before persistence, the repository verifies the worker lease, the
+     assignment deadline, the accepted/latest submission version and the
+     immutable rubric. A stale or superseded worker cannot save or replace
+     the current evaluation.
+  9. Teachers can inspect evaluation status without receiving AI marks
+     through this status endpoint; Students cannot access it.
+- **API contract:** S04 submission uploads remain unchanged. A new
+  teacher-only `GET
+  /api/classrooms/:classroomId/assignments/:assignmentId/evaluations`
+  returns one row per enrolled student with `no_submission`, `queued`,
+  `processing`, `ready_for_review` or `needs_attention` status and a
+  sanitized error message where applicable. It never returns criterion
+  marks or explanations. All persisted result detail remains for S06.
+- **Testing approach:** Unit tests use generated synthetic PDF/DOCX
+  documents and a mocked AI Adapter; PostgreSQL integration tests apply
+  migrations 001–005. Cover PDF/DOCX extraction and DOC parser dispatch,
+  empty/malformed content, strict criterion output validation and totals,
+  transient/permanent provider failures, no marks on failure, expired-lease
+  recovery, deadline gating, superseded versions, idempotency, and
+  teacher-only status visibility. Gemini network calls are not part of
+  routine automated tests.
+- **AI workflow mode:** HITL.
+- **Reason for HITL:** AI-generated marks and academic records need human
+  review; worker concurrency, failure states, recovery and stale-result
+  protection are consequential.
+- **Current status:** Implemented on `s05-ai-evaluation`; focused unit and
+  PostgreSQL integration tests pass. Gemini was not called. Human review
+  and merge approval remain pending.
 - **Major dependencies:** S03, S04.
-- **Integration status:** Not Started.
+- **Integration status:** Separate `s05-ai-evaluation` branch based on
+  latest `main`; no merge is authorized before review.
 
 ### S06 — Teacher Review
 
@@ -366,8 +412,10 @@ confirmed by the group.
 - S02 implementation is complete and has focused test evidence; database
   migration/integration verification and human review remain pending.
 - S03 is implemented and merged.
-- S04 is implemented on the `s04-submission-management` branch; migration,
-  unit, PostgreSQL and combined regression evidence is being recorded.
+- S04 is merged to `main`; browser/human review remains pending.
+- S05 implementation and automated verification are complete on
+  `s05-ai-evaluation`, based on latest `main`; reviewer approval and merge
+  remain pending.
 - Classroom joining now accepts the equivalent local Vite origins
   `localhost:5173` and `127.0.0.1:5173`; the role and CSRF protections remain
   unchanged.
@@ -403,3 +451,8 @@ Keep all versioned snapshots as historical records; do not overwrite an
 existing snapshot. For a meaningful future plan change, create a new
 versioned snapshot and keep this file as the latest living plan.
 The S03 merge status update is recorded in [plan-v07.md](./plan-history/plan-v07.md).
+The S04 implementation baseline is recorded in
+[plan-v08.md](./plan-history/plan-v08.md). The initial S05 scope and
+implementation status is recorded in [plan-v09.md](./plan-history/plan-v09.md).
+The completed S05 implementation and verification status is recorded in
+[plan-v10.md](./plan-history/plan-v10.md).

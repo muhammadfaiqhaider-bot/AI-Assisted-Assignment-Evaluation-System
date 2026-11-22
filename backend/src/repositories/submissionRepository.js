@@ -233,6 +233,34 @@ async function createAcceptedWithTransaction({
     );
 
     await client.query(
+      `UPDATE evaluation_jobs
+       SET status = 'superseded',
+           lease_token = NULL,
+           locked_until = NULL,
+           updated_at = NOW()
+       WHERE submission_id IN (
+         SELECT id
+         FROM submissions
+         WHERE assignment_id = $1
+           AND student_id = $2
+           AND status = 'superseded'
+       )
+         AND status IN (
+           'queued',
+           'processing',
+           'ready_for_review',
+           'needs_attention'
+         )`,
+      [assignmentId, studentId],
+    );
+
+    await client.query(
+      `INSERT INTO evaluation_jobs (submission_id, assignment_id, student_id)
+       VALUES ($1, $2, $3)`,
+      [inserted.rows[0].id, assignmentId, studentId],
+    );
+
+    await client.query(
       `UPDATE assignments
        SET rubric_locked_at = COALESCE(rubric_locked_at, NOW()),
            updated_at = NOW()
