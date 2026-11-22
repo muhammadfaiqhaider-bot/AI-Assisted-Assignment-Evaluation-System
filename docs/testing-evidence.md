@@ -810,3 +810,24 @@ implements a suitable role-protected backend endpoint.
 - **S03 result:** 4 passed, 0 failed.
 - **Frontend build:** passed.
 - **Backend dependency audit:** 0 vulnerabilities.
+
+## Classroom joining origin regression
+
+- **Run date:** 2026-11-22.
+- **Root cause:** The trusted-origin validator compared the request Origin
+  against only `FRONTEND_ORIGIN`. Browsers opening Vite through
+  `127.0.0.1:5173` while the environment configured `localhost:5173` could
+  send a valid authenticated Student join request with a different but
+  equivalent local Origin.
+- **Fix verification:** A real HTTP reproduction logged in a temporary
+  Teacher and Student, created a classroom, joined from
+  `http://127.0.0.1:5173`, and verified duplicate joining:
+  - Student login: 200
+  - Classroom create: 201
+  - Valid join: 200
+  - Duplicate join: 409 `ALREADY_CLASSROOM_MEMBER`
+- **Classroom suite:** 8 passed, 0 failed.
+- **Authentication suite:** 15 passed, 0 failed.
+- **Full backend suite:** 34 passed, 0 failed, 2 PostgreSQL integration tests
+  skipped in the no-`--env-file` invocation.
+- **Frontend production build:** passed.

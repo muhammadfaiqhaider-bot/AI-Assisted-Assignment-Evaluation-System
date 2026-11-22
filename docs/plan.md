@@ -368,6 +368,9 @@ confirmed by the group.
 - S03 is implemented and merged.
 - S04 is implemented on the `s04-submission-management` branch; migration,
   unit, PostgreSQL and combined regression evidence is being recorded.
+- Classroom joining now accepts the equivalent local Vite origins
+  `localhost:5173` and `127.0.0.1:5173`; the role and CSRF protections remain
+  unchanged.
 - S04 audit fixes have been implemented for public DTO exposure,
   deadline-aware eligibility, superseded downloads, safe streaming, receipt
   separation, authorization order and startup/transaction cleanup.

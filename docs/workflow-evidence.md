@@ -260,3 +260,19 @@ is pending; the slice is not accepted or integrated.
   startup with a non-zero exit status.
 - The real PostgreSQL HTTP workflow test passed.
 - Human browser verification and human acceptance remain pending.
+
+### Classroom joining bug fix
+
+- **Date:** 2026-11-22.
+- **Root cause:** The backend trusted-origin policy treated
+  `localhost:5173` and `127.0.0.1:5173` as unrelated origins even though
+  they are equivalent local Vite development origins.
+- **Fix:** Added a narrowly scoped development-origin alias generation.
+  Production/non-local origins remain exact-match only. Authentication,
+  session role checks, CSRF validation and classroom membership checks remain
+  unchanged.
+- **Verification:** Classroom and authentication suites passed. A real HTTP
+  temporary-account reproduction verified Student login, classroom creation,
+  valid join with the `127.0.0.1:5173` origin and duplicate-join rejection.
+- **Browser limitation:** The fix was not verified in an interactive Chrome
+  browser session in this run.
