@@ -322,8 +322,14 @@ is pending; the slice is not accepted or integrated.
      timestamps keep each submission before its expired deadline. The final
      test verifies supersession, delayed stale completion and recovery of an
      expired latest-job lease without waiting on wall-clock timing.
-  4. Kept Gemini calls mocked; no API key or real student submission was
-     transmitted.
+  4. Kept Gemini calls mocked in automated tests. The user later reported
+     that their local application reached Gemini but received HTTP 404.
+  5. Checked the non-secret `GEMINI_MODEL` setting and current official
+     Gemini model guidance. The configured `gemini-2.5-flash` is deprecated
+     and API access is limited to existing users. Updated the default and
+     local model setting to `gemini-3.5-flash-lite`, and added a safe,
+     specific `AI_MODEL_NOT_FOUND` error for future 404 responses. No
+     post-fix live call was made by the assistant.
 - **AI output accepted, revised or rejected:** The S05 architecture and
   implementation approach were followed. The duplicated worker path and
   invalid test-time deadline manipulation were rejected and revised as
@@ -336,13 +342,13 @@ is pending; the slice is not accepted or integrated.
   was made.
 - **Known limitations:** No representative legacy binary DOC fixture was
   available; the DOC parser dispatch is tested with a stub, while PDF and
-  DOCX parsing use generated documents. No live Gemini integration, browser
-  test, OCR, load/performance test or human review was performed. The local
-  environment has no configured Gemini key.
+  DOCX parsing use generated documents. No post-fix Gemini integration,
+  browser test, OCR, load/performance test or human review was performed.
 - **Plan version used:** v10; prior snapshots remain unchanged.
 - **Integration and Git commit/PR reference:** Branch
-  `s05-ai-evaluation`, based on `origin/main` at `aed0104`. The branch
-  already contained commit `227e7b9` before this work. No new commit, push,
-  pull request or merge was made.
+  `s05-ai-evaluation`, based on `origin/main` at `aed0104`. After the
+  initial S05 work, the branch advanced to `aeb02a5` and tracks
+  `origin/s05-ai-evaluation`. The model/404 fix is uncommitted; no commit
+  or merge was made for this follow-up.
 - **Final slice status:** Code and automated verification complete on the
   separate branch; human review and merge approval pending.

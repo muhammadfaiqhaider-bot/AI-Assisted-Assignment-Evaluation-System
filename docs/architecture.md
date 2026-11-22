@@ -223,8 +223,10 @@ rubric data, not the original uploaded file. The response is parsed and
 validated server-side. Invalid structure, invalid marks, provider
 failures and unreadable input are flagged for manual grading.
 
-The default provider model is `gemini-2.5-flash` and can be overridden
-through `GEMINI_MODEL`; credentials are read from `GEMINI_API_KEY`. The
+The default provider model is `gemini-3.5-flash-lite` and can be overridden
+through `GEMINI_MODEL`; credentials are read from `GEMINI_API_KEY`. A model
+not found (HTTP 404) is reported as a configuration error rather than a
+generic provider rejection. The
 adapter requests JSON with one criterion ID, suggested mark and
 explanation per rubric criterion. The backend requires exact criterion
 coverage, bounds and decimal precision, then calculates the total from

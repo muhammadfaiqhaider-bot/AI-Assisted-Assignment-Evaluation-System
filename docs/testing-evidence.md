@@ -841,13 +841,13 @@ implements a suitable role-protected backend endpoint.
 - **Migration command:** `npm --prefix backend run migrate` — migrations
   001–005 applied successfully, including `005_create_s05_evaluations.sql`.
 - **Focused S05 command:** `npm --prefix backend run test:evaluations:postgres`
-  — 14 passed, 0 failed, 0 skipped. The suite uses synthetic documents and
+  — 15 passed, 0 failed, 0 skipped. The suite uses synthetic documents and
   mocked Gemini/provider responses; it makes no live Gemini request.
 - **S04 PostgreSQL regression command:**
   `npm --prefix backend run test:submissions:postgres` — 9 passed, 0 failed,
   0 skipped.
 - **Full backend command:** From `backend`, run
-  `node --env-file=.env --test --test-concurrency=1` — 50 passed, 0 failed,
+  `node --env-file=.env --test --test-concurrency=1` — 51 passed, 0 failed,
   0 skipped. This includes the PostgreSQL-backed S01–S05 integration tests.
 - **Database workflow coverage:** Accepted submissions enqueue jobs through
   the S04 transaction; the worker cannot claim before the deadline; a
@@ -869,9 +869,9 @@ implements a suitable role-protected backend endpoint.
   exact server total; out-of-range, duplicate, missing, malformed and
   over-precision output was rejected. **Pass.**
 - **S05-T04 — Provider and worker failures:** Mocked Gemini HTTP 503 and
-  permanent HTTP 400, invalid AI output, exhausted transient retries and
-  unreadable stored content led to retries or `needs_attention` without
-  saved marks. **Pass.**
+  permanent HTTP 400/404, invalid AI output, exhausted transient retries
+  and unreadable stored content led to retries or `needs_attention` without
+  saved marks. HTTP 404 is now reported as `AI_MODEL_NOT_FOUND`. **Pass.**
 - **S05-T05 — Worker recovery and stale jobs:** Unit recovery and
   PostgreSQL expired-lease recovery passed. A superseded worker completion
   was rejected. **Pass.**
@@ -885,7 +885,10 @@ implements a suitable role-protected backend endpoint.
 
 ### S05 limitations and not-run cases
 
-- No Gemini API key was used and no live provider call was made.
+- Automated tests mocked Gemini; they made no live provider calls. A local
+  app request reported by the user reached Gemini but received HTTP 404 for
+  the configured deprecated model `gemini-2.5-flash`. No post-fix live call
+  has been run.
 - No real legacy `.doc` binary, OCR, browser workflow or 30-submission
   performance test was run.
 - No human review, commit, push, pull request or merge has occurred.

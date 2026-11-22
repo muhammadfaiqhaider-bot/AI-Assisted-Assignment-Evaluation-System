@@ -242,7 +242,7 @@ test('Gemini adapter sends extracted text and rubric through a mocked provider r
   });
 
   assert.equal(result, JSON.stringify(responseFor()));
-  assert.match(request.url, /gemini-2\.5-flash/);
+  assert.match(request.url, /gemini-3\.5-flash-lite/);
   assert.equal(request.options.headers['x-goog-api-key'], 'test-key-not-a-real-credential');
   const body = JSON.parse(request.options.body);
   assert.match(body.contents[0].parts[0].text, /Only extracted answer text/);
@@ -271,6 +271,19 @@ test('Gemini adapter marks permanent provider rejection for manual attention', a
     adapter.evaluate({ submissionText: 'answer', rubric }),
     (error) => error instanceof EvaluationError
       && error.code === 'AI_PROVIDER_REJECTED'
+      && !error.retryable,
+  );
+});
+
+test('Gemini adapter reports an unavailable model as a configuration error', async () => {
+  const adapter = createGeminiAdapter({
+    apiKey: 'test-key',
+    fetchImpl: async () => ({ ok: false, status: 404 }),
+  });
+  await assert.rejects(
+    adapter.evaluate({ submissionText: 'answer', rubric }),
+    (error) => error instanceof EvaluationError
+      && error.code === 'AI_MODEL_NOT_FOUND'
       && !error.retryable,
   );
 });

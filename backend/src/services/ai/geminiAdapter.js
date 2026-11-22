@@ -1,7 +1,7 @@
 const EvaluationError = require('./evaluationError');
 const { buildEvaluationPrompt } = require('./promptBuilder');
 
-const DEFAULT_MODEL = 'gemini-2.5-flash';
+const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_TIMEOUT_MS = 60000;
 
 function createGeminiAdapter(options = {}) {
@@ -85,6 +85,13 @@ function createGeminiAdapter(options = {}) {
       }
 
       if (!response.ok) {
+        if (response.status === 404) {
+          throw new EvaluationError(
+            'AI_MODEL_NOT_FOUND',
+            'The configured Gemini model is unavailable. Check GEMINI_MODEL against the current supported model list.',
+          );
+        }
+
         const retryable = response.status === 408
           || response.status === 429
           || response.status >= 500;
