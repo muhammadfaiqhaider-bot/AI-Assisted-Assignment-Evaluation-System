@@ -984,3 +984,185 @@ implements a suitable role-protected backend endpoint.
   provider call.
 - No teammate human review or merge approval is recorded. Keep the slice
   on `s05-ai-evaluation` pending review.
+
+## S06 — Teacher Review
+
+### S06 test run record
+
+- **Run date:** 2026-11-22.
+- **Branch:** `s06-teacher-review`. Commits: `86736c8` (Stage A: migration,
+  repository, service), `83f3637` (Stage B: routes, roster, API tests),
+  `67c78bc` (Stage C: review UI), `df765f3` (validation messages).
+- **Migration:** `npm --prefix backend run migrate` applied migrations
+  001–006, including `006_create_s06_final_results.sql`.
+- **Full backend command:** From `backend`, run
+  `node --env-file=.env --test --test-concurrency=1`.
+  - After Stage A: 57 passed, 0 failed, 0 skipped.
+  - After Stage B: 60 passed, 0 failed, 0 skipped, including the PostgreSQL
+    API and concurrency tests. S01–S05 regression tests are included.
+  - Final re-run after merging `main`: 60 passed, 0 failed, 0 skipped.
+- **Frontend build:** `npm run build --prefix frontend` passed (49 modules
+  transformed, built in 1.33 s) after Stage C. It was run again after the
+  validation fix.
+- **Database precondition:** Local PostgreSQL with migrations 001–006. The
+  runs used the local `.env`; credentials and student content are not
+  recorded. Automated tests make no live Gemini request.
+- **Note on skipped tests:** An agent run without `DATABASE_URL` skipped the
+  PostgreSQL tests (53 passed, 7 skipped). That result proves nothing about
+  those tests, so only runs made with `--env-file=.env` are counted as
+  evidence.
+
+### S06 automated test cases
+
+The S06 tests are in `backend/test/s06Review.test.js` (repository and
+service) and `backend/test/s06ReviewApi.test.js` (API and concurrency). Each
+test below is a single `test()` block that asserts several behaviours. The
+PostgreSQL-backed tests ran against the local database with migrations
+001–006 applied.
+
+- **S06-T01 — Migration 006 is registered and keys final results by
+  submission**
+  - **Test:** `migration 006 is registered and keys final results by submission`
+  - **Requirement:** `final_results` has one row per submission and is
+    separate from the AI tables.
+  - **Actual:** Pass.
+- **S06-T02 — Exact decimal mark validation**
+  - **Test:** `accepts exact decimal strings and rejects invalid mark
+    representations`
+  - **Requirement:** Marks are exact decimal strings with at most two decimal
+    places; floats, exponents, signs and spaces are rejected.
+  - **Actual:** Pass.
+- **S06-T03 — Save validation (service)**
+  - **Test:** `saveReview validates decimal marks, limits and exact rubric
+    coverage`
+  - **Requirement:** Marks above a criterion maximum, malformed marks and a
+    wrong criterion set are rejected before saving.
+  - **Actual:** Pass.
+- **S06-T04 — Complete validation (service)**
+  - **Test:** `completeReview rejects stale submissions and missing saved marks`
+  - **Requirement:** A stale submission and a review without saved marks for
+    every criterion cannot be completed.
+  - **Actual:** Pass.
+- **S06-T05 — Review ownership (service)**
+  - **Test:** `review ownership rejects other teachers and Students`
+  - **Actual:** Pass.
+- **S06-T06 — PostgreSQL repository behaviour**
+  - **Test:** `PostgreSQL review repository saves, completes, resets, preserves
+    AI data and manually grades attention cases`
+  - **Requirement:** Saving and completing a review persist marks and a
+    database-calculated total; editing after completion resets `reviewed`;
+    AI suggestion and explanation rows are unchanged; a `needs_attention`
+    submission can be graded manually.
+  - **Actual:** Pass (PostgreSQL). This test also exposed the timestamp
+    precision bug described below.
+- - **S06-T07 — API access, saving and roster completion**
+  - **Test:** `S06 evaluation API enforces access, saves reviews and reports
+    roster completion`
+  - **Requirement:** Review routes are restricted to the owning teacher and
+    protected by Origin and CSRF checks, and the roster reports completion
+    correctly.
+  - **Verified assertions:** An unauthenticated request returns 401; a Student
+    returns 403 on the review and roster routes; a foreign teacher returns
+    404 on both; denied Student writes create no `final_results` row. A write
+    request from an untrusted Origin returns 403 `INVALID_ORIGIN`, and a
+    missing or invalid CSRF token returns 403 `INVALID_CSRF_TOKEN`.
+    Completing a review without saved marks returns 409 `REVIEW_INCOMPLETE`.
+    After a resubmission, both save and complete for the old submission
+    return 409 `SUBMISSION_SUPERSEDED`. `allSubmittedReviewed` is false for an
+    empty roster and before review, and true once every submitted student is
+    reviewed.
+  - **Actual:** Pass (PostgreSQL).
+- **S06-T08 — Simultaneous saves**
+  - **Test:** `simultaneous API saves are atomic and leave one exact final
+    result`
+  - **Requirement:** Two simultaneous saves for one submission end with exactly
+    one row whose criterion marks equal one complete payload, never a mix, and
+    a total equal to the sum of its criteria.
+  - **Actual:** Pass (PostgreSQL).
+- **S06-T09 — Save racing a resubmission**
+  - **Test:** `a save racing a resubmission cannot complete a stale review`
+  - **Requirement:** Either the save succeeds before supersession or it returns
+    409 `SUBMISSION_SUPERSEDED`; a stale submission is never left reviewed.
+  - **Actual:** Pass (PostgreSQL). The assertion accepts either outcome, so it
+    does not prove the two requests overlapped; the deterministic
+    resubmit-then-complete case in T07 covers the stale path.
+- **Coverage note:** The behaviour lists for T06 and T07 follow the Stage A and
+  Stage B test briefs and the agent's reported coverage. Read the test bodies
+  to confirm that each behaviour has its own assertion before submission.
+
+
+### S06 issues found during testing and review
+
+1. **Locking bug (code review):** `completeReview` used `FOR UPDATE OF fr, frc`
+   over a LEFT JOIN, which PostgreSQL rejects, so every call would have
+   failed with a 500. Fixed by locking `final_results` separately and reading
+   the criteria in a second query.
+2. **Wrong error code:** a non-reviewable status returned
+   `SUBMISSION_SUPERSEDED` instead of `REVIEW_NOT_AVAILABLE`. Fixed.
+3. **Rubric mismatch returned 500:** now 409 `REVIEW_CRITERIA_CHANGED`, with
+   criterion count, IDs and mark bounds re-checked inside the transaction.
+4. **Total source:** the save response used a JavaScript total; it now returns
+   the database SUM.
+5. **S05 status values:** eligibility checks were verified against migration
+   005 and `listAssignmentStatuses`.
+6. **Timestamp precision (found only by the real-database test):** PostgreSQL
+   timestamps carry microseconds but node-postgres rounds them to
+   milliseconds, so a submission could look newer than itself and be rejected
+   as stale. The comparison was moved into SQL. The mocked tests could not
+   detect this.
+7. **Route authentication (Stage B review):** `router.use(requireAuthentication)`
+   on a router mounted at `/api/classrooms` would turn unknown URLs into 401.
+   Authentication was moved onto each route.
+8. **Silent validation (browser check):** the first UI version disabled Save
+   for invalid marks without explaining why. Field-level messages were added
+   (commit `df765f3`).
+
+### S06 manual browser check (2026-11-22)
+
+- **Evidence source:** Manual checks performed by the requester on the local
+  application, with screenshots kept locally. No student email or submission
+  text is recorded here.
+- **Preconditions:** Signed-in Teacher and Student accounts, backend and
+  frontend running locally, one submitted PDF. The local evaluation job was set
+  to `needs_attention` with a direct local database update to exercise manual
+  grading, because no completed AI evaluation was available.
+- **Results:**
+  - **Roster:** the row showed the label **Error / Needs attention**, a Pending
+    badge and the summary "Review pending for submitted students". Pass.
+  - **Manual grading mode:** the form showed the maximum per criterion, an
+    editable final mark and no AI suggestion or explanation fields. Pass.
+  - **Save:** valid marks saved and the total shown came from the server
+    (20.00 for 10 + 10, later 15.00 for 7 + 8). Pass.
+  - **Mark as reviewed:** the row changed to **Reviewed**, the summary changed
+    to "All submitted students reviewed" and the button then read "Already
+    reviewed". Pass.
+  - **Edit after review:** changing a mark on a Reviewed review showed the
+    notice "These changes are not saved. Saving them will clear the Reviewed
+    state; mark the review as reviewed again afterward." After saving and
+    marking it reviewed again, the row showed Reviewed. Pass.
+  - **Invalid marks:** `abc`, `-0` and `9.999` showed "Enter a non-negative
+    decimal with at most two decimal places."; `12` showed "Mark cannot exceed
+    10." Each input had a red border. Save stayed disabled, the typed values
+    were kept and the saved total did not change. Pass (after the validation
+    fix in `df765f3`; the first run blocked saving without a message).
+  - **Student view:** the Student saw the assignment, rubric maximums, their
+    latest submission and the receipt download. No AI marks, final marks,
+    review status or review controls appeared. Pass.
+
+
+### S06 limitations and review status
+
+- **Not run in the browser:** the "Use AI suggestion" buttons (no completed AI
+  evaluation locally; the repository tests cover reading suggestions),
+  resubmission while a review is open, and a second teacher account. The last
+  two are covered by automated tests only. A mark above the maximum was
+  checked in the browser with `12`.
+- The `needs_attention` state was produced by a direct local database update,
+  not by a real failed AI run.
+- No frontend component tests, no load or performance test.
+- Client-side validation messages are a convenience; backend validation is the
+  authoritative control and is covered by automated tests.
+- Student visibility of marks and review status is out of scope and belongs to
+  S07.
+- No teammate review or merge approval is recorded. Keep the slice on
+  `s06-teacher-review` pending review.

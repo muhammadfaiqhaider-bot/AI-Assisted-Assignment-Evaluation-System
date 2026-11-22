@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import TeacherReview from '../components/TeacherReview.jsx';
 import * as api from '../services/api.js';
 
 function parseUtcTimestamp(timestamp) {
@@ -334,6 +335,14 @@ function AssignmentRow({ classroomId, assignment, csrfToken, onRefresh, onError 
         classroomId={classroomId}
         assignmentId={assignment.id}
       />
+      {details && (
+        <TeacherReview
+          classroomId={classroomId}
+          assignmentId={assignment.id}
+          csrfToken={csrfToken}
+          rubric={details.rubric}
+        />
+      )}
     </article>
   );
 }

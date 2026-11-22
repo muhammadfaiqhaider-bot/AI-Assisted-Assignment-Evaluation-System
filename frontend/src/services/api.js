@@ -171,6 +171,39 @@ export function listAssignmentSubmissions(classroomId, assignmentId) {
   );
 }
 
+export function listAssignmentStatuses(classroomId, assignmentId) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/evaluations`,
+  );
+}
+
+export function getReview(classroomId, assignmentId, submissionId) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/evaluations/${encodeURIComponent(submissionId)}/review`,
+  );
+}
+
+export function saveReview(classroomId, assignmentId, submissionId, criteria, csrfToken) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/evaluations/${encodeURIComponent(submissionId)}/review`,
+    {
+      method: 'PATCH',
+      body: { criteria },
+      csrfToken,
+    },
+  );
+}
+
+export function completeReview(classroomId, assignmentId, submissionId, csrfToken) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/evaluations/${encodeURIComponent(submissionId)}/review/complete`,
+    {
+      method: 'POST',
+      csrfToken,
+    },
+  );
+}
+
 async function downloadFile(path, fallbackName) {
   const response = await fetch(path, { credentials: 'include' });
   if (!response.ok) {

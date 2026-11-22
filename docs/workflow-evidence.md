@@ -363,3 +363,110 @@ is pending; the slice is not accepted or integrated.
 - **Final slice status:** Implementation, automated verification and the
   requester-reported local status smoke test are complete; teammate review
   and merge approval remain pending.
+## S06 — Teacher Review
+
+- **Date:** 2026-11-22.
+- **Responsible member:** i253125 (requester); roster name to be confirmed
+  by the group.
+- **Requirements and project context loaded:** [PRD.md](./PRD.md),
+  [plan.md](./plan.md), [architecture.md](./architecture.md),
+  [ADRs.md](./ADRs.md), [AGENTS.md](./AGENTS.md), S03 assignment and rubric
+  code, S05 evaluation tables, repository, status endpoint and PostgreSQL
+  fixtures, and the existing teacher assignment page and `api.js` helpers.
+- **Refined acceptance criteria:** See plan.md, S06. Teacher-only review with
+  exact decimal marks, a database-calculated total, stale-submission
+  protection, manual grading for `needs_attention`, an additive roster
+  extension and no student visibility.
+- **AI workflow mode:** HITL, with a human review gate after each of three
+  stages.
+- **Reason for choosing the mode:** Final marks are academic records.
+  Locking, stale-submission handling, concurrency and access control are
+  consequential and needed human review before each next stage began.
+- **AI tool used:** Copilot agent in VS Code for implementation. Claude
+  (Anthropic, via claude.ai) was used as a separate assistant to review diffs,
+  interpret test output and write the stage prompts.
+- **AI task/prompt reference:** Stage A, B and C prompts and the validation
+  fix prompt in the requester's Copilot chat; no external issue or pull
+  request was referenced.
+- **Implementation plan before coding:** Approved SQL for migration 006 keyed
+  by `submission_id`; lock order assignment, submission, job, evaluation,
+  rubric, final result; final marks kept in separate tables from the AI data;
+  three stages with a review between them.
+- **Important implementation iterations:**
+  1. **Stage A (migration, repository, service).** Reviewed the full diff. All
+     20 tests passed, but every test mocked the database, so the new SQL had
+     never run. Decision: **Revise**. Six fixes were requested: a PostgreSQL
+     locking error in `completeReview` (`FOR UPDATE` on the nullable side of a
+     LEFT JOIN), the wrong error code for a non-reviewable status, a plain
+     `Error` for a rubric mismatch instead of 409
+     `REVIEW_CRITERIA_CHANGED`, the total taken from JavaScript instead of the
+     database SUM, verification of the S05 status values, and PostgreSQL-backed
+     repository tests. After the revision the full suite showed 57 passed. The
+     real-database test then exposed a timestamp-precision bug: PostgreSQL
+     timestamps carry microseconds but node-postgres rounds them to
+     milliseconds, so a submission could look newer than itself and be
+     rejected as stale. The comparison was moved into SQL. Decision:
+     **Accept**. Committed as `86736c8`.
+  2. **Stage B (routes, roster, API tests).** The agent's first run skipped
+     the PostgreSQL tests because `DATABASE_URL` was not set, so its pass
+     count proved nothing about them. The requester ran the full suite with
+     `--env-file=.env`: 60 passed, 0 failed, 0 skipped. Review of the diff
+     found `router.use(requireAuthentication)` too broad for a router mounted
+     at `/api/classrooms`, because unknown URLs would return 401 instead of
+     404. It also found missing write-access tests and a weak save-versus-
+     resubmission assertion. Decision: **Revise**. The agent put authentication
+     on each route, added Student, foreign-teacher and unauthenticated
+     PATCH/POST tests (with a check that no `final_results` row was created),
+     and added a deterministic resubmit-then-complete case returning 409
+     `SUBMISSION_SUPERSEDED`. Committed as `83f3637`.
+  3. **Stage C (teacher review UI).** The agent presented a plan before
+     editing any file. Decision: **Approve with changes**: the review UI goes
+     in a new `TeacherReview.jsx` with only a minimal change to
+     `ClassroomsPage.jsx`; new CSS uses a `.review-` prefix and existing rules
+     are untouched; optional "Use AI suggestion" buttons only fill the form
+     and save nothing; `needs_attention` is labeled "Error / Needs
+     attention". The frontend build passed. Committed as `67c78bc`.
+  4. **Local browser check and validation fix.** The first browser run showed
+     that invalid marks (`abc`, `4.555`) disabled the Save button but gave no
+     explanation. A follow-up prompt asked the agent to render the validation
+     messages under the affected inputs without touching the backend. After
+     the fix, `abc`, `-0`, `9.999` and `12` each showed a message with a red
+     input border, Save stayed disabled, the typed values were kept and the
+     saved total did not change. Committed as `df765f3`.
+  5. **Scope decision.** The requester asked whether students should see their
+     review status. The plan assigns student-visible results to S07, and
+     showing review status or marks before release would conflict with the
+     release gate, so S06 deliberately shows students nothing. The browser
+     check confirmed the student view contains no marks, review status or
+     review controls.
+- **AI output accepted, revised or rejected:** Accepted after revision at each
+  stage. Rejected or revised: tests that mocked the database as evidence for
+  new SQL, the locking query that PostgreSQL rejects, the plain-`Error`
+  rubric mismatch path, the JavaScript-calculated total, router-wide
+  authentication, and the first UI version that blocked invalid marks without
+  explaining why.
+- **Human reviewer's implementation decision and reasoning:** Each stage was
+  reviewed by the requester, assisted by diff review in the separate assistant
+  described above, with an Accept or Revise decision and the reasons given
+  above. Teammate review and merge approval: Pending.
+- **Tests performed:** See [testing-evidence.md](./testing-evidence.md), S06.
+  The full backend suite passed against PostgreSQL (57 after Stage A, 60 after
+  Stage B, 0 skipped), the frontend build passed, and the local browser check
+  covered manual grading, validation messages, saving, marking as reviewed,
+  the notice shown when a Reviewed review is edited, and the student view.
+- **Known limitations:** The "Use AI suggestion" buttons were not tested in the
+  browser, because no completed AI evaluation was available locally (they are
+  covered only by repository tests that read suggestions). Resubmission while a
+  review is open and a second teacher account were checked by automated tests
+  only. For the manual-grading check, the evaluation job was set to
+  `needs_attention` with a direct local database update. There are no
+  frontend component tests and no load tests. Releasing marks to students is
+  S07.
+- **Plan version used:** v12; prior snapshots remain unchanged.
+- **Integration and Git commit/PR reference:** Branch `s06-teacher-review`.
+  Commits: `86736c8` (Stage A), `83f3637` (Stage B), `67c78bc` (Stage C UI),
+  `df765f3` (validation messages), `3f0fce0` (initial documentation). PR:
+  [  [PR #2](https://github.com/muhammadfaiqhaider-bot/AI-Assisted-Assignment-Evaluation-System/pull/2).].
+- **Final slice status:** Implementation, automated verification and a local
+  browser check are complete; teammate review and merge approval remain
+  pending.

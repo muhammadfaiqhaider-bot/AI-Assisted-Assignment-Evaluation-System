@@ -41,8 +41,9 @@ applying migrations and starting
 the frontend/backend together. Do not commit `backend/.env` or other local
 secrets.
 
-S05 implementation, automated verification and the requester-reported local
-status smoke test are complete on the separate `s05-ai-evaluation` branch.
-Human review and merge approval remain pending. Refer to `plan.md`,
-`workflow-evidence.md` and `testing-evidence.md` for its acceptance criteria,
-review state and actual evidence.
+S05 and S06 implementation and automated verification are complete on the
+separate `s05-ai-evaluation` and `s06-teacher-review` branches. S06 adds
+teacher review of AI suggestions, final marks and a reviewed state; student
+release of results is S07. Human review and merge approval remain pending.
+Refer to `plan.md`, `workflow-evidence.md` and `testing-evidence.md` for
+acceptance criteria, review state and actual evidence.
