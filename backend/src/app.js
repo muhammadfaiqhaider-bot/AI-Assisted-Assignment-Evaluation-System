@@ -93,7 +93,7 @@ const evaluationService = createEvaluationService(
 const evaluationController = evaluationControllerFactory(evaluationService);
 app.use(
   '/api/classrooms',
-  createEvaluationRouter(evaluationController, userRepository),
+  createEvaluationRouter(evaluationController, userRepository, trustedOrigins),
 );
 
 app.use((req, res, next) => {

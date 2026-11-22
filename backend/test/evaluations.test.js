@@ -383,7 +383,12 @@ test('worker can reclaim an expired lease after a simulated restart', async (t) 
 test('evaluation status service restricts results to the owning teacher', async () => {
   const repository = {
     async listAssignmentStatuses() {
-      return [{ studentId: '9', status: 'ready_for_review', submissionId: '17' }];
+      return [{
+        studentId: '9',
+        status: 'ready_for_review',
+        submissionId: '17',
+        reviewed: false,
+      }];
     },
   };
   const classrooms = {
@@ -400,7 +405,15 @@ test('evaluation status service restricts results to the owning teacher', async 
 
   assert.deepEqual(
     await service.listAssignmentStatuses({ id: '3', role: 'Teacher' }, '5', '7'),
-    [{ studentId: '9', status: 'ready_for_review', submissionId: '17' }],
+    {
+      students: [{
+        studentId: '9',
+        status: 'ready_for_review',
+        submissionId: '17',
+        reviewed: false,
+      }],
+      allSubmittedReviewed: false,
+    },
   );
   await assert.rejects(
     service.listAssignmentStatuses({ id: '4', role: 'Teacher' }, '5', '7'),
@@ -431,6 +444,7 @@ test('evaluation status route returns no marks and rejects Students and foreign 
           email: 'student@example.test',
           submissionId: '17',
           status: 'ready_for_review',
+          reviewed: false,
           errorCode: null,
           errorMessage: null,
           completedAt: null,
@@ -450,7 +464,11 @@ test('evaluation status route returns no marks and rejects Students and foreign 
   });
   app.use(
     '/api/classrooms',
-    createEvaluationRouter(createEvaluationController(service), userRepository),
+    createEvaluationRouter(
+      createEvaluationController(service),
+      userRepository,
+      ['http://localhost:5173'],
+    ),
   );
   app.use(errorHandler);
   const server = await new Promise((resolve) => {
@@ -465,6 +483,8 @@ test('evaluation status route returns no marks and rejects Students and foreign 
     assert.equal(teacherResponse.status, 200);
     const payload = await teacherResponse.json();
     assert.equal(payload.students[0].status, 'ready_for_review');
+    assert.equal(payload.students[0].reviewed, false);
+    assert.equal(payload.allSubmittedReviewed, false);
     assert.equal(Object.prototype.hasOwnProperty.call(payload.students[0], 'marks'), false);
 
     const studentResponse = await fetch(base, {
@@ -700,6 +720,7 @@ test('PostgreSQL queues accepted submissions, rejects stale completion and recov
     assert.equal(statuses.length, 1);
     assert.equal(statuses[0].status, 'ready_for_review');
     assert.equal(statuses[0].submissionId, String(latestSubmissionId));
+    assert.equal(statuses[0].reviewed, false);
     assert.equal(Object.prototype.hasOwnProperty.call(statuses[0], 'marks'), false);
   } finally {
     if (assignmentId) {

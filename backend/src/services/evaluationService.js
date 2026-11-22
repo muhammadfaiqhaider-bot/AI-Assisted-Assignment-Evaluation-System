@@ -46,7 +46,18 @@ function createEvaluationService(repository, assignmentRepository, classroomRepo
       throw new HttpError(404, 'ASSIGNMENT_NOT_FOUND', 'Assignment was not found.');
     }
 
-    return repository.listAssignmentStatuses(classroomId, assignmentId);
+    const students = await repository.listAssignmentStatuses(classroomId, assignmentId);
+    const submitted = students.filter((student) => student.submissionId !== null);
+    return {
+      students: students.map((student) => ({
+        ...student,
+        reviewed: Boolean(student.reviewed),
+      })),
+      allSubmittedReviewed: submitted.length > 0 && submitted.every((student) => (
+        student.reviewed
+        && ['ready_for_review', 'needs_attention'].includes(student.status)
+      )),
+    };
   }
 
   async function requireOwnedAssignment(user, rawClassroomId, rawAssignmentId) {

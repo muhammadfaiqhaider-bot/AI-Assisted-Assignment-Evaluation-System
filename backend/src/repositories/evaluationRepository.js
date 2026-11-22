@@ -385,6 +385,7 @@ async function listAssignmentStatuses(classroomId, assignmentId) {
               WHEN s.id IS NULL THEN 'no_submission'
               ELSE COALESCE(j.status, 'needs_attention')
             END AS status,
+            COALESCE(fr.reviewed, FALSE) AS reviewed,
             CASE
               WHEN s.id IS NULL THEN NULL
               WHEN j.id IS NULL THEN 'JOB_NOT_SCHEDULED'
@@ -410,6 +411,7 @@ async function listAssignmentStatuses(classroomId, assignmentId) {
        LIMIT 1
      ) s ON TRUE
      LEFT JOIN evaluation_jobs j ON j.submission_id = s.id
+     LEFT JOIN final_results fr ON fr.submission_id = s.id
      WHERE cm.classroom_id = $1
      ORDER BY u.email, u.id`,
     [classroomId, assignmentId],
@@ -419,6 +421,7 @@ async function listAssignmentStatuses(classroomId, assignmentId) {
     email: row.email,
     submissionId: row.submissionId === null ? null : String(row.submissionId),
     status: row.status,
+    reviewed: row.reviewed,
     errorCode: row.errorCode,
     errorMessage: row.errorMessage,
     completedAt: row.completedAt instanceof Date
