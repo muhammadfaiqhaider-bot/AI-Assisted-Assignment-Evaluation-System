@@ -15,6 +15,10 @@ const userRepository = require('./repositories/userRepository');
 const createAuthRouter = require('./routes/authRoutes');
 const createClassroomRouter = require('./routes/classroomRoutes');
 const createAssignmentRouter = require('./routes/assignmentRoutes');
+const submissionRepository = require('./repositories/submissionRepository');
+const { createSubmissionService } = require('./services/submissionService');
+const createSubmissionController = require('./controllers/submissionController');
+const createSubmissionRouter = require('./routes/submissionRoutes');
 
 function getFrontendOrigin() {
   const configuredOrigin = process.env.FRONTEND_ORIGIN;
@@ -59,6 +63,16 @@ app.use('/api/classrooms', createClassroomRouter(classroomController, userReposi
 const assignmentService = createAssignmentService(assignmentRepository, classroomRepository);
 const assignmentController = assignmentControllerFactory(assignmentService);
 app.use('/api/classrooms', createAssignmentRouter(assignmentController, userRepository, frontendOrigin));
+const submissionService = createSubmissionService(
+  submissionRepository,
+  assignmentRepository,
+  classroomRepository,
+);
+const submissionController = createSubmissionController(submissionService);
+app.use(
+  '/api/classrooms',
+  createSubmissionRouter(submissionController, userRepository, frontendOrigin),
+);
 
 app.use((req, res, next) => {
   next(new HttpError(404, 'NOT_FOUND', 'The requested resource was not found.'));

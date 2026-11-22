@@ -224,3 +224,22 @@ is pending; the slice is not accepted or integrated.
 - **Final slice status:** Implementation complete and verified locally;
   merged to `main` via PR #1 on 2026-11-21 after review by the slice owner
   (no separate teammate review recorded).
+
+## S04 — Submission Management
+
+- **Date:** 2026-11-22
+- **Responsible member:** TBD — implementation work has not been assigned or
+  independently reviewed.
+- **Plan version:** v08.
+- **Implementation state:** Implemented on
+  `s04-submission-management`; human review pending.
+- **Scope:** Student uploads/resubmissions, private storage, submission
+  metadata, latest-submission selection, teacher rosters/downloads and
+  existing rubric-lock integration.
+- **AI workflow:** AI-assisted implementation using Copilot SDK in VS Code.
+- **Human reviewer's decision:** Pending.
+- **Tests performed:** Focused S04 unit tests; migration 004; S01/S02/S03/S04
+  targeted suites; frontend production build. Exact results are recorded in
+  `testing-evidence.md`.
+- **Final slice status:** Implementation complete; browser/manual verification
+  and human review pending.

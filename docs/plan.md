@@ -79,7 +79,7 @@ reveals necessary changes.
 | S01 | Registration and Login | Users can register, log in, access role-appropriate pages and log out. | Implementation complete; human review pending |
 | S02 | Classroom Management | Teachers manage classrooms and students join through classroom codes. | Implementation complete; database verification and human review pending |
 | S03 | Assignment and Rubric Management | Teachers create assignments, define rubrics and manage assignment details. | verified locally;Implementation complete; merged to main |
-| S04 | Student Submission | Students submit supported documents before the deadline. | Not Started |
+| S04 | Submission Management | Students submit and resubmit supported documents; teachers view and download submissions. | Implementation complete; verification in progress |
 | S05 | AI Evaluation Pipeline | Documents are extracted, evaluated against rubrics and results are stored. | Not Started |
 | S06 | Teacher Review | Teachers inspect AI suggestions, explanations and edit marks. | Not Started |
 | S07 | Final Results and Release | Teachers confirm results and students access released marks. | Not Started |
@@ -365,8 +365,9 @@ confirmed by the group.
 - S01 implementation is complete; its human review remains pending.
 - S02 implementation is complete and has focused test evidence; database
   migration/integration verification and human review remain pending.
-- The next planned implementation is **S03: Assignment and Rubric Management**,
-  after S02 is verified and reviewed.
+- S03 is implemented and merged.
+- S04 is implemented on the `s04-submission-management` branch; migration,
+  unit, PostgreSQL and combined regression evidence is being recorded.
 - No slice should be marked complete without implementation, verification
   and human review.
 - Status changes must reflect actual progress; proposed tests are not test

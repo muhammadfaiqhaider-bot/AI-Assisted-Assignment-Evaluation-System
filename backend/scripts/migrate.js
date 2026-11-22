@@ -9,6 +9,7 @@ async function migrate() {
     '001_create_s01_tables.sql',
     '002_create_s02_classrooms.sql',
     '003_create_s03_assignments.sql',
+    '004_create_s04_submissions.sql',
   ];
 
   for (const migrationName of migrationPaths) {

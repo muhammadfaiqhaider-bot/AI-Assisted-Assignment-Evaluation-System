@@ -136,13 +136,36 @@ async function updateJoinCode(id, teacherId, joinCode) {
 }
 
 async function removeMembership(classroomId, studentId) {
-  const result = await database.query(
-    `DELETE FROM classroom_memberships
-     WHERE classroom_id = $1 AND student_id = $2`,
-    [classroomId, studentId],
-  );
+  const client = await database.connect();
+  try {
+    await client.query('BEGIN');
+    const membership = await client.query(
+      `SELECT classroom_id AS "classroomId",
+              student_id AS "studentId",
+              joined_at AS "joinedAt"
+       FROM classroom_memberships
+       WHERE classroom_id = $1 AND student_id = $2
+       FOR UPDATE`,
+      [classroomId, studentId],
+    );
+    if (!membership.rows[0]) {
+      await client.query('ROLLBACK');
+      return false;
+    }
 
-  return result.rowCount > 0;
+    await client.query(
+      `DELETE FROM classroom_memberships
+       WHERE classroom_id = $1 AND student_id = $2`,
+      [classroomId, studentId],
+    );
+    await client.query('COMMIT');
+    return true;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 module.exports = {

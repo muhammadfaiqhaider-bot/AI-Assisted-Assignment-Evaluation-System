@@ -728,3 +728,41 @@ implements a suitable role-protected backend endpoint.
   session.
 - **HTTPS cookie behaviour, performance and deployment:** Not Run.
 - **Human code review and acceptance:** recorded in `workflow-evidence.md`.
+
+## S04 — Submission Management
+
+### S04 test run record
+
+- **Run date:** 2026-11-22
+- **Branch:** `s04-submission-management`
+- **Migration result:** `npm run migrate --prefix backend` applied migrations
+  001 through 004 successfully.
+- **Focused unit and validation command:**
+  `npm run test:submissions --prefix backend`
+- **Focused result:** 8 passed, 0 failed, 1 PostgreSQL integration test skipped
+  when run without `--env-file`.
+- **Explicit PostgreSQL command:**
+  `cd backend; node --env-file=.env --test test/submissions.test.js`
+- **PostgreSQL result:** 9 passed, 0 failed, 0 skipped.
+- **S01 explicit command:**
+  `cd backend; node --env-file=.env --test test/auth.test.js`
+- **S01 result:** 14 passed, 0 failed.
+- **S02 explicit command:**
+  `cd backend; node --env-file=.env --test test/classrooms.test.js`
+- **S02 result:** 8 passed, 0 failed.
+- **S03 explicit command:**
+  `cd backend; node --env-file=.env --test test/assignments.test.js`
+- **S03 result:** 4 passed, 0 failed.
+- **Full backend command:** `npm run test:backend`
+- **Full backend result:** 33 passed, 0 failed, 2 PostgreSQL integration tests
+  skipped in that test invocation.
+- **Frontend command:** `npm run build:frontend`
+- **Frontend result:** Vite production build passed.
+
+### S04 limitations
+
+- Browser upload/download testing has not been executed.
+- Concurrent HTTP upload testing has not been added.
+- Membership removal versus upload race testing is implemented in the
+  locking design but was not separately executed.
+- No Gemini or AI evaluation behavior was implemented or tested.
