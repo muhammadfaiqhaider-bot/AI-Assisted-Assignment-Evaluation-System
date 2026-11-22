@@ -65,7 +65,6 @@ export default function TeacherReview({
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [review, setReview] = useState(null);
   const [markInputs, setMarkInputs] = useState({});
-  const [validationErrors, setValidationErrors] = useState({});
   const [isLoadingReview, setIsLoadingReview] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
@@ -117,7 +116,6 @@ export default function TeacherReview({
       setSelectedStudent(null);
       setReview(null);
       setMarkInputs({});
-      setValidationErrors({});
       setReviewError('');
       setActionMessage('');
       return;
@@ -128,7 +126,6 @@ export default function TeacherReview({
     setSelectedStudent(student);
     setReview(null);
     setMarkInputs({});
-    setValidationErrors({});
     setReviewError('');
     setActionMessage('');
     setIsLoadingReview(true);
@@ -152,33 +149,12 @@ export default function TeacherReview({
 
   function updateMark(criterionId, value) {
     setMarkInputs((current) => ({ ...current, [criterionId]: value }));
-    const criterion = rubric.find((item) => String(item.id) === criterionId);
-    if (criterion) {
-      setValidationErrors((current) => {
-        if (!current[criterionId]) {
-          return current;
-        }
-        const message = getMarkError(value, criterion.maxMark);
-        const next = { ...current };
-        if (message) {
-          next[criterionId] = message;
-        } else {
-          delete next[criterionId];
-        }
-        return next;
-      });
-    }
     setReviewError('');
     setActionMessage('');
   }
 
   function applySuggestion(criterionId, suggestedMark) {
     setMarkInputs((current) => ({ ...current, [criterionId]: String(suggestedMark) }));
-    setValidationErrors((current) => {
-      const next = { ...current };
-      delete next[criterionId];
-      return next;
-    });
     setActionMessage('Suggestion added to the form only. Click Save marks to persist it.');
     setReviewError('');
   }
@@ -190,7 +166,6 @@ export default function TeacherReview({
         String(criterion.suggestedMark),
       ]),
     );
-    const appliedIds = new Set();
     setMarkInputs((current) => {
       const next = { ...current };
       for (const criterion of rubric) {
@@ -198,14 +173,10 @@ export default function TeacherReview({
         const suggestion = suggestions.get(criterionId);
         if (suggestion !== undefined) {
           next[criterionId] = suggestion;
-          appliedIds.add(criterionId);
         }
       }
       return next;
     });
-    setValidationErrors((current) => Object.fromEntries(
-      Object.entries(current).filter(([criterionId]) => !appliedIds.has(criterionId)),
-    ));
     setActionMessage('AI suggestions added to the form only. Click Save marks to persist them.');
     setReviewError('');
   }
@@ -214,19 +185,13 @@ export default function TeacherReview({
     event.preventDefault();
     setReviewError('');
     setActionMessage('');
-    const nextValidationErrors = {};
     const criteria = rubric.map((criterion) => ({
       rubricCriterionId: String(criterion.id),
       finalMark: markInputs[String(criterion.id)] ?? '',
     }));
-    criteria.forEach((criterion, index) => {
-      const message = getMarkError(criterion.finalMark, rubric[index].maxMark);
-      if (message) {
-        nextValidationErrors[criterion.rubricCriterionId] = message;
-      }
-    });
-    setValidationErrors(nextValidationErrors);
-    if (Object.keys(nextValidationErrors).length > 0) {
+    if (criteria.some((criterion, index) => (
+      getMarkError(criterion.finalMark, rubric[index].maxMark)
+    ))) {
       setReviewError('Correct the highlighted marks. Nothing was saved.');
       return;
     }
@@ -291,7 +256,7 @@ export default function TeacherReview({
   const canSave = Boolean(review)
     && rubric.length > 0
     && rubric.every((criterion) => (
-      isValidMark(markInputs[String(criterion.id)] ?? '', criterion.maxMark)
+      !getMarkError(markInputs[String(criterion.id)] ?? '', criterion.maxMark)
     ));
   const canComplete = Boolean(review)
     && !review.reviewed
@@ -430,6 +395,10 @@ export default function TeacherReview({
                       {rubric.map((criterion) => {
                         const criterionId = String(criterion.id);
                         const suggestion = suggestionsById.get(criterionId);
+                        const markError = getMarkError(
+                          markInputs[criterionId] ?? '',
+                          criterion.maxMark,
+                        );
                         return (
                           <tr key={criterionId}>
                             <td>
@@ -469,19 +438,19 @@ export default function TeacherReview({
                                 maxLength={9}
                                 value={markInputs[criterionId] ?? ''}
                                 onChange={(event) => updateMark(criterionId, event.target.value)}
-                                aria-invalid={Boolean(validationErrors[criterionId])}
-                                aria-describedby={validationErrors[criterionId]
+                                aria-invalid={Boolean(markError)}
+                                aria-describedby={markError
                                   ? `review-mark-error-${criterionId}`
                                   : undefined}
                                 disabled={isSaving || isCompleting}
                               />
-                              {validationErrors[criterionId] && (
+                              {markError && (
                                 <span
                                   id={`review-mark-error-${criterionId}`}
                                   className="review-field-error"
                                   role="alert"
                                 >
-                                  {validationErrors[criterionId]}
+                                  {markError}
                                 </span>
                               )}
                             </td>
