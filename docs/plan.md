@@ -1,9 +1,10 @@
 # Development Plan
 
 **Project:** AI-Assisted Rubric-Based Assignment Evaluation System  
-**Plan version:** v10
-**Position:** S01–S04 implemented; S05 implementation and automated
-verification complete on `s05-ai-evaluation`, human review pending
+**Plan version:** v11
+
+**Position:** S01–S04 implemented; S05 implementation, automated tests and
+local browser smoke test complete on `s05-ai-evaluation`; human review pending
 
 This is the living development plan. Statuses describe actual progress; a
 slice is not complete until implementation, verification and human review
@@ -354,9 +355,11 @@ confirmed by the group.
 - **Reason for HITL:** AI-generated marks and academic records need human
   review; worker concurrency, failure states, recovery and stale-result
   protection are consequential.
-- **Current status:** Implemented on `s05-ai-evaluation`; focused unit and
-  PostgreSQL integration tests pass. Gemini was not called. Human review
-  and merge approval remain pending.
+- **Current status:** Implemented on `s05-ai-evaluation`; 15 focused S05
+  tests and 51 full backend tests pass. The requester reports an
+  authenticated browser status request returned HTTP 200 with
+  `ready_for_review` after changing the configured Gemini model. Human
+  review and merge approval remain pending.
 - **Major dependencies:** S03, S04.
 - **Integration status:** Separate `s05-ai-evaluation` branch based on
   latest `main`; no merge is authorized before review.
@@ -454,5 +457,7 @@ The S03 merge status update is recorded in [plan-v07.md](./plan-history/plan-v07
 The S04 implementation baseline is recorded in
 [plan-v08.md](./plan-history/plan-v08.md). The initial S05 scope and
 implementation status is recorded in [plan-v09.md](./plan-history/plan-v09.md).
-The completed S05 implementation and verification status is recorded in
-[plan-v10.md](./plan-history/plan-v10.md).
+The completed S05 automated implementation baseline is recorded in
+[plan-v10.md](./plan-history/plan-v10.md). The subsequent Gemini model
+correction and local browser smoke-test status is recorded in
+[plan-v11.md](./plan-history/plan-v11.md).

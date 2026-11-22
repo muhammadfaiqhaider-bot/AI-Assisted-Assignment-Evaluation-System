@@ -301,7 +301,9 @@ is pending; the slice is not accepted or integrated.
   access control need human review.
 - **AI tool used:** AI assistant using Copilot SDK in VS Code.
 - **AI task/prompt reference:** S05 implementation request in this session;
-  no external issue, pull request or Gemini request.
+  no external issue or pull request was referenced. Automated provider
+  tests use mocked responses; a later user-operated local smoke request
+  reached the configured provider.
 - **Implementation plan before coding:** Preserve S01–S04; add the migration
   and durable job repository; enqueue in the existing S04 submission
   transaction; implement the in-process lease worker; extract documents
@@ -328,8 +330,13 @@ is pending; the slice is not accepted or integrated.
      Gemini model guidance. The configured `gemini-2.5-flash` is deprecated
      and API access is limited to existing users. Updated the default and
      local model setting to `gemini-3.5-flash-lite`, and added a safe,
-     specific `AI_MODEL_NOT_FOUND` error for future 404 responses. No
-     post-fix live call was made by the assistant.
+     specific `AI_MODEL_NOT_FOUND` error for future 404 responses.
+  6. The requester then supplied a local browser-console result after the
+     configuration change: HTTP 200, `ready_for_review` and
+     `errorCode: null`. The status response contains no marks. This
+     user-provided observation supports a successful local end-to-end
+     status check; the assistant did not independently repeat the live
+     provider request.
 - **AI output accepted, revised or rejected:** The S05 architecture and
   implementation approach were followed. The duplicated worker path and
   invalid test-time deadline manipulation were rejected and revised as
@@ -337,18 +344,22 @@ is pending; the slice is not accepted or integrated.
 - **Human reviewer's implementation decision and reasoning:** Pending. No
   teammate review or acceptance has occurred; do not merge before review.
 - **Tests performed:** See [testing-evidence.md](./testing-evidence.md),
-  S05. Focused S05 and PostgreSQL-backed S04/S05 tests passed. Migrations
-  001–005 applied and the full backend suite passed; no Gemini network call
-  was made.
+  S05. Focused S05 (15 passed), S04 PostgreSQL regression (9 passed) and
+  full backend (51 passed) runs are recorded there; migrations 001–005
+  applied. Automated provider responses were mocked. Separately, the
+  requester reported the successful local browser status request described
+  above.
 - **Known limitations:** No representative legacy binary DOC fixture was
-  available; the DOC parser dispatch is tested with a stub, while PDF and
-  DOCX parsing use generated documents. No post-fix Gemini integration,
-  browser test, OCR, load/performance test or human review was performed.
-- **Plan version used:** v10; prior snapshots remain unchanged.
+  available; DOC parser dispatch used a stub, while PDF and DOCX parsing
+  used generated documents. The local browser check exercised the
+  status endpoint, not a teacher evaluation UI. No OCR, load/performance
+  test or human review was performed.
+- **Plan version used:** v11; prior snapshots remain unchanged.
 - **Integration and Git commit/PR reference:** Branch
-  `s05-ai-evaluation`, based on `origin/main` at `aed0104`. After the
-  initial S05 work, the branch advanced to `aeb02a5` and tracks
-  `origin/s05-ai-evaluation`. The model/404 fix is uncommitted; no commit
-  or merge was made for this follow-up.
-- **Final slice status:** Code and automated verification complete on the
-  separate branch; human review and merge approval pending.
+  `s05-ai-evaluation`, based on `origin/main` at `aed0104`, tracks
+  `origin/s05-ai-evaluation`. The Gemini model correction is in commit
+  `9d7c335`. These documentation updates are being prepared separately;
+  no merge approval is recorded.
+- **Final slice status:** Implementation, automated verification and the
+  requester-reported local status smoke test are complete; teammate review
+  and merge approval remain pending.

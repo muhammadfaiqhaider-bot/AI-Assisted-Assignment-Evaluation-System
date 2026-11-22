@@ -37,13 +37,33 @@ membership and AI-assisted grading workflows.
 
    Keep `.env` files local; they are ignored by Git.
 
-3. Create the development database in PostgreSQL, then apply the schema:
+3. Configure Gemini for S05 in `backend/.env`:
+
+   ```dotenv
+   GEMINI_API_KEY=your-key-from-google-ai-studio
+   GEMINI_MODEL=gemini-3.5-flash-lite
+   ```
+
+   Create a key in [Google AI Studio](https://aistudio.google.com/api-keys).
+   Do not commit the key, put it in frontend code, or paste it into logs or
+   chat. Restart the backend after changing the model or key. The S05
+   adapter defaults to `gemini-3.5-flash-lite`; use a model currently
+   available to your API key. A Gemini HTTP 404 is reported as
+   `AI_MODEL_NOT_FOUND`.
+
+   The Gemini 3.5 Flash-Lite Free tier currently lists free input/output
+   tokens, subject to Google's availability and rate limits. Google's Free
+   tier terms say submitted content may be used to improve its products.
+   Use synthetic test documents only unless the team has reviewed and
+   approved sending student work to the provider.
+
+4. Create the development database in PostgreSQL, then apply the schema:
 
    ```powershell
    npm run migrate
    ```
 
-4. Start the backend and frontend in separate VS Code terminals:
+5. Start the backend and frontend in separate VS Code terminals:
 
    ```powershell
    npm run dev:backend
@@ -55,16 +75,30 @@ membership and AI-assisted grading workflows.
    requests to `http://localhost:3000`; set `BACKEND_URL` if the backend
    listens elsewhere.
 
+For S05's authenticated, teacher-only status endpoint, open the signed-in
+teacher application and call
+`GET /api/classrooms/:classroomId/assignments/:assignmentId/evaluations`
+with real numeric IDs (replace the placeholders). It returns evaluation
+statuses, not marks. There is no S05 evaluation panel in the frontend;
+teacher review of suggested marks is part of S06. Jobs wait until the
+assignment deadline has passed before the worker processes them.
+
 The VS Code **Tasks: Run Task** menu provides matching dependency,
 migration and development-server tasks. The server tasks can be run
 together with **Start application**.
 
 ## Verification
 
-- Run the focused S02 suite with `node --test backend/test/classrooms.test.js`.
+- Run the focused S05 suite with
+  `npm --prefix backend run test:evaluations:postgres`.
+- Run the S04 submission regression suite with
+  `npm --prefix backend run test:submissions:postgres`.
 - Run the complete backend suite with `npm run test:backend` after the
   local PostgreSQL environment is configured.
 - Build the frontend with `npm run build:frontend`.
 
 See [docs/README.md](docs/README.md) for project documentation and
-[docs/plan.md](docs/plan.md) for slice status.
+[docs/plan.md](docs/plan.md) for slice status,
+[docs/testing-evidence.md](docs/testing-evidence.md) for recorded test
+results, and [docs/workflow-evidence.md](docs/workflow-evidence.md) for AI
+iterations and human-review status.

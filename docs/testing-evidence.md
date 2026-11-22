@@ -837,61 +837,150 @@ implements a suitable role-protected backend endpoint.
 ### S05 test run record
 
 - **Run date:** 2026-11-22.
-- **Branch:** `s05-ai-evaluation`, based on `origin/main` at `aed0104`.
+- **Branch:** `s05-ai-evaluation`, based on `origin/main` at `aed0104`;
+  implementation commit `9d7c335`.
 - **Migration command:** `npm --prefix backend run migrate` — migrations
   001–005 applied successfully, including `005_create_s05_evaluations.sql`.
 - **Focused S05 command:** `npm --prefix backend run test:evaluations:postgres`
   — 15 passed, 0 failed, 0 skipped. The suite uses synthetic documents and
-  mocked Gemini/provider responses; it makes no live Gemini request.
+  mocked Gemini/provider responses; automated tests make no live Gemini
+  request.
 - **S04 PostgreSQL regression command:**
   `npm --prefix backend run test:submissions:postgres` — 9 passed, 0 failed,
   0 skipped.
 - **Full backend command:** From `backend`, run
   `node --env-file=.env --test --test-concurrency=1` — 51 passed, 0 failed,
   0 skipped. This includes the PostgreSQL-backed S01–S05 integration tests.
-- **Database workflow coverage:** Accepted submissions enqueue jobs through
-  the S04 transaction; the worker cannot claim before the deadline; a
-  superseded job cannot persist; duplicate completion does not create a
-  second evaluation; an expired lease is reclaimed; the latest submission
-  is evaluated; evaluation and criterion rows persist with a server-
-  calculated total; teacher status output excludes marks.
+- **Database precondition:** Local PostgreSQL was configured and migrations
+  001–005 were applied. The test run used the local `.env`; credentials and
+  student content are intentionally not recorded here.
+- **Database workflow coverage:** An accepted submission enqueues a job
+  through the S04 transaction; the worker cannot claim it before the
+  deadline; a superseded job cannot persist; duplicate completion does not
+  create a second evaluation; an expired lease is reclaimed; the latest
+  submission is evaluated; evaluation and criterion rows persist with a
+  server-calculated total; teacher status output excludes marks.
 
 ### S05 automated test cases
 
-- **S05-T01 — Document extraction:** Generated PDF and DOCX text was
-  extracted locally. DOC parser selection was tested with an injected
-  parser. **Pass.** No representative legacy DOC binary fixture was
-  available.
-- **S05-T02 — Unreadable/invalid documents:** Malformed PDF and DOC,
-  empty extracted text, and over-limit text were rejected with explicit
-  errors. **Pass.**
-- **S05-T03 — Criterion validation and totals:** Valid marks yielded the
-  exact server total; out-of-range, duplicate, missing, malformed and
-  over-precision output was rejected. **Pass.**
-- **S05-T04 — Provider and worker failures:** Mocked Gemini HTTP 503 and
-  permanent HTTP 400/404, invalid AI output, exhausted transient retries
-  and unreadable stored content led to retries or `needs_attention` without
-  saved marks. HTTP 404 is now reported as `AI_MODEL_NOT_FOUND`. **Pass.**
-- **S05-T05 — Worker recovery and stale jobs:** Unit recovery and
-  PostgreSQL expired-lease recovery passed. A superseded worker completion
-  was rejected. **Pass.**
-- **S05-T06 — PostgreSQL persistence and deadline:** Migration 005,
-  accepted-submission enqueue, pre-deadline claim rejection, latest-version
-  selection, result/criterion persistence and calculated total passed.
-  **Pass.**
-- **S05-T07 — Teacher status access:** Service tests verified owning
-  teacher access, rejection of a different teacher/student, and a response
-  without AI marks. **Pass.**
+- **S05-T01 — Successful local extraction**
+  - **Requirement:** Extract supported PDF, DOC and DOCX text locally
+    before the AI adapter is called.
+  - **Steps:** Run focused extraction tests using generated PDF and DOCX
+    documents; verify DOC parser dispatch through an injected parser.
+  - **Expected:** Extracted text is returned without sending document bytes
+    to the provider.
+  - **Actual:** Pass — PDF and DOCX text extraction and DOC parser dispatch
+    passed.
+  - **Evidence:** `backend/test/evaluations.test.js`. The DOC test uses a
+    parser stub; no representative legacy DOC binary fixture was available.
+- **S05-T02 — Unreadable and invalid content**
+  - **Requirement:** Unreadable documents and empty, unsupported or
+    over-limit extracted content fail visibly without producing marks.
+  - **Steps:** Exercise malformed PDF and DOC data, empty extracted text
+    and text exceeding the configured limit.
+  - **Expected:** Each invalid input is rejected with a defined failure;
+    no evaluation result is persisted.
+  - **Actual:** Pass — all tested invalid inputs were rejected explicitly.
+- **S05-T03 — Criterion marks and total**
+  - **Requirement:** Every rubric criterion has a valid mark and
+    explanation; marks do not exceed criterion maxima; total is calculated
+    by the server.
+  - **Steps:** Validate a complete valid result and invalid cases including
+    out-of-range, duplicate, missing, malformed and over-precision values.
+  - **Expected:** Valid criterion marks are accepted and summed exactly;
+    invalid output is rejected before persistence.
+  - **Actual:** Pass — valid totals matched the server-calculated sum;
+    invalid cases were rejected.
+- **S05-T04 — AI response validation and provider errors**
+  - **Requirement:** Provider failures and malformed AI output never
+    silently become marks.
+  - **Steps:** Mock Gemini HTTP 503, 400 and 404 responses and invalid AI
+    output. Verify the transient error retry path and permanent
+    needs-attention path.
+  - **Expected:** Transient errors are retried within policy; permanent
+    errors and invalid output become `needs_attention` with no saved marks.
+  - **Actual:** Pass — HTTP 404 maps to `AI_MODEL_NOT_FOUND`; the tested
+    permanent and invalid-response paths persisted no marks.
+- **S05-T05 — Extraction/provider failure handling**
+  - **Requirement:** Unreadable stored files and exhausted provider retries
+    are surfaced for teacher attention.
+  - **Steps:** Run worker tests with inaccessible file content and
+    exhausted transient failures.
+  - **Expected:** Jobs reach a visible failure state and no evaluation
+    result is written.
+  - **Actual:** Pass — failures were surfaced and no marks were saved.
+- **S05-T06 — Restart recovery and duplicate completion**
+  - **Requirement:** Interrupted work is recoverable and completing one job
+    twice cannot create duplicate evaluations.
+  - **Steps:** Simulate expired worker leases and repeated completion using
+    unit and PostgreSQL integration tests.
+  - **Expected:** Expired leases can be reclaimed; live leases are not
+    reset; duplicate completion remains idempotent.
+  - **Actual:** Pass — expired-lease recovery and duplicate-completion
+    checks passed. This simulates recovery at the database/job level; no
+    forced operating-system process termination test was run.
+- **S05-T07 — Deadline and latest-submission protection**
+  - **Requirement:** Do not evaluate before the deadline or allow an old
+    submission's delayed job to overwrite a newer accepted submission.
+  - **Steps:** Verify pre-deadline claim rejection, supersede an earlier
+    submission, attempt stale completion, and process the latest
+    submission.
+  - **Expected:** Early and stale work cannot persist; only the latest
+    eligible submission is evaluated.
+  - **Actual:** Pass — PostgreSQL tests confirmed deadline gating,
+    supersession and latest-version selection using deterministic
+    timestamps.
+- **S05-T08 — Persistence and teacher-only status**
+  - **Requirement:** Save evaluation and criterion details in PostgreSQL
+    and expose status only to the owning teacher without exposing AI marks.
+  - **Steps:** Persist a valid evaluation, verify criterion rows and the
+    server-calculated total, and exercise owner, other-teacher and
+    student access.
+  - **Expected:** Data persists consistently; only the owning teacher can
+    read status; the status response contains no marks or explanations.
+  - **Actual:** Pass — persistence and authorization tests passed; the
+    response excludes AI marks.
 
-### S05 limitations and not-run cases
+### S05 manual local smoke test
 
-- Automated tests mocked Gemini; they made no live provider calls. A local
-  app request reported by the user reached Gemini but received HTTP 404 for
-  the configured deprecated model `gemini-2.5-flash`. No post-fix live call
-  has been run.
-- No real legacy `.doc` binary, OCR, browser workflow or 30-submission
-  performance test was run.
-- No human review, commit, push, pull request or merge has occurred.
-- A permanent Gemini configuration rejection is covered by the worker's
-  generic non-retryable error path, but no real provider configuration was
-  exercised.
+- **Evidence source:** The requester supplied a browser-console screenshot
+  from the local application on 2026-11-22. No screenshot, student
+  identifier, email or submission text is copied into this document.
+- **Preconditions:** Signed-in teacher session, running backend and
+  frontend, configured Gemini key/model, and an eligible accepted
+  submission whose assignment deadline had passed.
+- **Steps:** From the signed-in application, request
+  `GET /api/classrooms/:classroomId/assignments/:assignmentId/evaluations`
+  with the applicable IDs.
+- **Expected:** HTTP 200 and an evaluation status; a successful job reports
+  `ready_for_review`. This endpoint intentionally does not return marks.
+- **Actual:** Pass as reported by the requester — HTTP 200,
+  `ready_for_review`, `errorCode: null`. This is a user-provided smoke-test
+  result, not a separately captured run by the assistant.
+- **Interpretation:** The status indicates the local job completed and a
+  suggestion was available for teacher review. Criterion-level correctness
+  and total calculation are verified separately by the automated
+  PostgreSQL tests. The status endpoint does not expose the suggested
+  marks.
+- **Configuration iteration:** The initial local provider request returned
+  HTTP 404 with `gemini-2.5-flash`. The configured model was changed to
+  `gemini-3.5-flash-lite`; the requester then supplied the successful
+  status response. The actual API key and local `.env` values are not
+  included in repository evidence.
+- **Privacy note:** The screenshot evidence establishes the returned
+  status only; it does not establish whether the submitted document was
+  synthetic. Confirm the test data was authorized before any further live
+  provider requests. Google's Gemini Free tier terms indicate submitted
+  content may be used to improve its products.
+
+### S05 limitations and review status
+
+- No representative legacy `.doc` binary, OCR, load/performance test or
+  complete evaluation UI workflow was run. Teacher review/editing belongs
+  to S06 and is intentionally outside S05.
+- Automated Gemini tests use mocks. The browser smoke result above is
+  requester-provided; the assistant did not independently repeat a live
+  provider call.
+- No teammate human review or merge approval is recorded. Keep the slice
+  on `s05-ai-evaluation` pending review.

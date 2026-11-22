@@ -26,20 +26,23 @@
 - `plan-history/plan-v01.md` — initial pre-S01 plan snapshot; retain it as a
   historical record and create a new versioned snapshot for meaningful plan
   changes.
-- `workflow-evidence.md` — reusable AI-native workflow evidence template,
-  with an unfilled S01 record.
-- `testing-evidence.md` — reusable test record and proposed, not-run S01
-  cases.
+- `workflow-evidence.md` — AI-native workflow records through S05, including
+  iterations, model correction, reviewer status and branch evidence.
+- `testing-evidence.md` — executed test evidence through S05, including the
+  automated suite and the user-reported local browser smoke test.
 
 ## Local workspace setup
 
 The repository root `README.md` contains Windows/PowerShell setup
-instructions, environment-variable guidance, database migration steps and
-commands for running both applications. `.vscode/tasks.json` provides
-VS Code tasks for installing dependencies, applying migrations and starting
+instructions, Gemini API-key/model guidance, privacy notes, database
+migration steps and commands for running both applications.
+`.vscode/tasks.json` provides VS Code tasks for installing dependencies,
+applying migrations and starting
 the frontend/backend together. Do not commit `backend/.env` or other local
 secrets.
 
-The current classroom implementation is Slice 02 work in progress. Refer to
-`plan.md`, `workflow-evidence.md` and `testing-evidence.md` for its
-acceptance criteria, review state and actual verification evidence.
+S05 implementation, automated verification and the requester-reported local
+status smoke test are complete on the separate `s05-ai-evaluation` branch.
+Human review and merge approval remain pending. Refer to `plan.md`,
+`workflow-evidence.md` and `testing-evidence.md` for its acceptance criteria,
+review state and actual evidence.
