@@ -22,6 +22,7 @@ function createSubmissionRouter(controller, userRepository, trustedOrigin) {
     requireStudent,
     validateTrustedOrigin,
     requireCsrfToken,
+    controller.authorizeUploadTarget,
     uploadSubmissionFile,
     controller.uploadSubmission,
   );

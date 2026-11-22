@@ -22,22 +22,63 @@ function normalizeSubmission(row) {
   };
 }
 
+function toPublicSubmission(row) {
+  if (!row) {
+    return null;
+  }
+
+  return {
+    id: String(row.id),
+    assignmentId: String(row.assignmentId),
+    status: row.status,
+    originalFilename: row.originalFilename,
+    mimeType: row.mimeType,
+    fileSizeBytes: Number(row.fileSizeBytes),
+    submittedAt: row.submittedAt instanceof Date
+      ? row.submittedAt.toISOString()
+      : row.submittedAt,
+  };
+}
+
 async function findAccepted(assignmentId, studentId) {
   const result = await database.query(
-    `SELECT id, assignment_id AS "assignmentId",
-            student_id AS "studentId",
-            original_filename AS "originalFilename",
-            mime_type AS "mimeType",
-            file_size_bytes AS "fileSizeBytes",
-            sha256, storage_key AS "storageKey",
-            status, submitted_at AS "submittedAt",
-            created_at AS "createdAt"
-     FROM submissions
-     WHERE assignment_id = $1
-       AND student_id = $2
-       AND status = 'accepted'
+    `SELECT s.id, s.assignment_id AS "assignmentId",
+            s.student_id AS "studentId",
+            s.original_filename AS "originalFilename",
+            s.mime_type AS "mimeType",
+            s.file_size_bytes AS "fileSizeBytes",
+            s.sha256, s.storage_key AS "storageKey",
+            s.status, s.submitted_at AS "submittedAt",
+            s.created_at AS "createdAt"
+     FROM submissions s
+     JOIN assignments a ON a.id = s.assignment_id
+     WHERE s.assignment_id = $1
+       AND s.student_id = $2
+       AND s.status = 'accepted'
+       AND s.submitted_at <= a.deadline
      LIMIT 1`,
     [assignmentId, studentId],
+  );
+  return normalizeSubmission(result.rows[0]);
+}
+
+async function findEligibleById(submissionId) {
+  const result = await database.query(
+    `SELECT s.id, s.assignment_id AS "assignmentId",
+            s.student_id AS "studentId",
+            s.original_filename AS "originalFilename",
+            s.mime_type AS "mimeType",
+            s.file_size_bytes AS "fileSizeBytes",
+            s.sha256, s.storage_key AS "storageKey",
+            s.status, s.submitted_at AS "submittedAt",
+            s.created_at AS "createdAt"
+     FROM submissions s
+     JOIN assignments a ON a.id = s.assignment_id
+     WHERE s.id = $1
+       AND s.status = 'accepted'
+       AND s.submitted_at <= a.deadline
+     LIMIT 1`,
+    [submissionId],
   );
   return normalizeSubmission(result.rows[0]);
 }
@@ -75,6 +116,9 @@ async function listTeacherRoster(classroomId, assignmentId) {
        ON s.assignment_id = $2
       AND s.student_id = cm.student_id
       AND s.status = 'accepted'
+      AND s.submitted_at <= (
+        SELECT a.deadline FROM assignments a WHERE a.id = $2
+      )
      WHERE cm.classroom_id = $1
      ORDER BY u.email, u.id`,
     [classroomId, assignmentId],
@@ -201,9 +245,22 @@ async function createAcceptedWithTransaction({
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {});
     if (written) {
-      await removeFile().catch((cleanupError) => {
-        console.error('Submission file cleanup failed:', cleanupError.message);
-      });
+      try {
+        const committed = await database.query(
+          'SELECT 1 FROM submissions WHERE storage_key = $1 LIMIT 1',
+          [storageKey],
+        );
+        if (!committed.rows[0]) {
+          await removeFile().catch((cleanupError) => {
+            console.error('Submission file cleanup failed:', cleanupError.message);
+          });
+        }
+      } catch (reconciliationError) {
+        console.error(
+          'Submission commit reconciliation failed; retained file:',
+          reconciliationError.message,
+        );
+      }
     }
     throw error;
   } finally {
@@ -214,6 +271,8 @@ async function createAcceptedWithTransaction({
 module.exports = {
   createAcceptedWithTransaction,
   findAccepted,
+  findEligibleById,
   findById,
   listTeacherRoster,
+  toPublicSubmission,
 };

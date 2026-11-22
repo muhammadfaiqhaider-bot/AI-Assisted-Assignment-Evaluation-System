@@ -10,12 +10,6 @@ const {
 } = require('./submissionStorageService');
 const submissionRepository = require('../repositories/submissionRepository');
 
-const storage = null;
-
-async function getStorage() {
-  return initializeSubmissionStorage();
-}
-
 function validateId(value, label) {
   const id = String(value);
   if (!/^[1-9]\d{0,18}$/.test(id) || BigInt(id) > 9223372036854775807n) {
@@ -60,9 +54,19 @@ function createSubmissionService(
   async function submit(rawClassroomId, rawAssignmentId, student, file) {
     const classroomId = validateId(rawClassroomId, 'Classroom ID');
     const assignmentId = validateId(rawAssignmentId, 'Assignment ID');
-    const { extension, mimeType } = validateUploadedFile(file);
 
-    await requireVisibleAssignment(student, classroomId, assignmentId);
+    if (!student || student.role !== 'Student') {
+      throw new HttpError(403, 'FORBIDDEN', 'You are not allowed to access this resource.');
+    }
+    const assignment = await requireVisibleAssignment(student, classroomId, assignmentId);
+    if (new Date(assignment.deadline).getTime() <= Date.now()) {
+      throw new HttpError(
+        400,
+        'ASSIGNMENT_DEADLINE_PASSED',
+        'The assignment deadline has passed.',
+      );
+    }
+    const { extension, mimeType } = validateUploadedFile(file);
 
     const privateStorage = await storageService.initializeSubmissionStorage();
     const storageKey = storageService.createStorageKey(extension);
@@ -101,14 +105,35 @@ function createSubmissionService(
     if (result.type !== 'CREATED') {
       throw new Error('Submission transaction did not create an accepted submission.');
     }
-    return result.submission;
+    return submissionRepository.toPublicSubmission(result.submission);
+  }
+
+  async function authorizeUploadTarget(rawClassroomId, rawAssignmentId, student) {
+    const classroomId = validateId(rawClassroomId, 'Classroom ID');
+    const assignmentId = validateId(rawAssignmentId, 'Assignment ID');
+    if (!student || student.role !== 'Student') {
+      throw new HttpError(403, 'FORBIDDEN', 'You are not allowed to access this resource.');
+    }
+    const assignment = await requireVisibleAssignment(
+      student,
+      classroomId,
+      assignmentId,
+    );
+    if (new Date(assignment.deadline).getTime() <= Date.now()) {
+      throw new HttpError(
+        400,
+        'ASSIGNMENT_DEADLINE_PASSED',
+        'The assignment deadline has passed.',
+      );
+    }
   }
 
   async function getMyLatest(rawClassroomId, rawAssignmentId, student) {
     const classroomId = validateId(rawClassroomId, 'Classroom ID');
     const assignmentId = validateId(rawAssignmentId, 'Assignment ID');
     await requireVisibleAssignment(student, classroomId, assignmentId);
-    return repository.findAccepted(assignmentId, student.id);
+    const submission = await repository.findAccepted(assignmentId, student.id);
+    return submission ? submissionRepository.toPublicSubmission(submission) : null;
   }
 
   async function listForTeacher(rawClassroomId, rawAssignmentId, teacher) {
@@ -132,7 +157,7 @@ function createSubmissionService(
     const submissionId = validateId(rawSubmissionId, 'Submission ID');
     await requireVisibleAssignment(user, classroomId, assignmentId);
 
-    const submission = await repository.findById(submissionId);
+    const submission = await repository.findEligibleById(submissionId);
     if (
       !submission
       || String(submission.assignmentId) !== String(assignmentId)
@@ -160,6 +185,20 @@ function createSubmissionService(
     return { submission, storagePath };
   }
 
+  async function getReceipt(rawClassroomId, rawAssignmentId, rawSubmissionId, user) {
+    const submission = await authorizeSubmission(
+      rawClassroomId,
+      rawAssignmentId,
+      rawSubmissionId,
+      user,
+    );
+    const assignment = await assignmentRepository.findById(submission.assignmentId);
+    return {
+      submission: submissionRepository.toPublicSubmission(submission),
+      assignmentTitle: assignment ? assignment.title : 'Assignment',
+    };
+  }
+
   async function getAssignmentTitle(rawAssignmentId) {
     const assignmentId = validateId(rawAssignmentId, 'Assignment ID');
     const assignment = await assignmentRepository.findById(assignmentId);
@@ -167,7 +206,9 @@ function createSubmissionService(
   }
 
   return {
+    authorizeUploadTarget,
     getDownload,
+    getReceipt,
     getAssignmentTitle,
     getMyLatest,
     listForTeacher,

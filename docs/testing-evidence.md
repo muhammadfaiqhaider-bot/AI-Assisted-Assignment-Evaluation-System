@@ -766,3 +766,47 @@ implements a suitable role-protected backend endpoint.
 - Membership removal versus upload race testing is implemented in the
   locking design but was not separately executed.
 - No Gemini or AI evaluation behavior was implemented or tested.
+
+### S04 audit fixes verification
+
+- **Audit-fix date:** 2026-11-22.
+- Public submission responses now use a DTO that excludes `storageKey`,
+  `sha256`, `studentId`, and `createdAt`.
+- Latest-submission, teacher-roster and download eligibility now join the
+  effective assignment deadline.
+- Superseded submissions are rejected for direct download and receipt access.
+- Download streaming now performs asynchronous file statting and stream error
+  handling instead of `existsSync()` plus an unhandled stream.
+- Receipt metadata retrieval is separated from original-file existence.
+- Upload authorization now occurs before file-format validation.
+- Transaction catch cleanup reconciles `storage_key` before removing a file.
+- DOCX validation now verifies central-directory entries, CRC values,
+  local-header names and required Office XML entries.
+- Startup reconciliation failures close the database pool and fail startup.
+
+### S04 audit-fix test run
+
+- **Focused result:** 8 passed, 0 failed, 1 PostgreSQL integration test skipped
+  when run without `DATABASE_URL`.
+- **Explicit PostgreSQL workflow:** 9 passed, 0 failed, 0 skipped.
+- The PostgreSQL workflow test exercises:
+  - Real Express multipart upload
+  - Public DTO fields
+  - Rubric locking
+  - Resubmission/superseding
+  - Invalid resubmission preservation
+  - Deadline eligibility
+  - Student and teacher download
+  - Unauthorized download
+  - Superseded download rejection
+  - Receipt when the original file is missing
+  - Missing-file download error
+  - Oversized multipart route
+  - Teacher and non-member upload rejection
+- **Full backend result:** 33 passed, 0 failed, 2 PostgreSQL integration tests
+  skipped in the no-`--env-file` full-suite invocation.
+- **S01 result:** 14 passed, 0 failed.
+- **S02 result:** 8 passed, 0 failed.
+- **S03 result:** 4 passed, 0 failed.
+- **Frontend build:** passed.
+- **Backend dependency audit:** 0 vulnerabilities.

@@ -19,8 +19,11 @@ async function start() {
   });
 }
 
-start().catch((error) => {
+start().catch(async (error) => {
   console.error(`Startup failed: ${error.message}`);
+  await database.end().catch((databaseError) => {
+    console.error(`Database shutdown failed: ${databaseError.message}`);
+  });
   process.exitCode = 1;
 });
 

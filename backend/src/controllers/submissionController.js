@@ -3,6 +3,14 @@ const HttpError = require('../middleware/httpError');
 
 function createSubmissionController(service) {
   return {
+    authorizeUploadTarget: async (req, res, next) => {
+      await service.authorizeUploadTarget(
+        req.params.classroomId,
+        req.params.assignmentId,
+        req.authenticatedUser,
+      );
+      next();
+    },
     uploadSubmission: async (req, res) => {
       const submission = await service.submit(
         req.params.classroomId,
@@ -46,7 +54,20 @@ function createSubmissionController(service) {
         req.authenticatedUser,
       );
 
-      if (!fs.existsSync(storagePath)) {
+      let stat;
+      try {
+        stat = await fs.promises.stat(storagePath);
+        if (!stat.isFile() || stat.size !== submission.fileSizeBytes) {
+          throw new HttpError(
+            410,
+            'FILE_NOT_AVAILABLE',
+            'The stored submission file is not available.',
+          );
+        }
+      } catch (error) {
+        if (error instanceof HttpError) {
+          throw error;
+        }
         throw new HttpError(
           410,
           'FILE_NOT_AVAILABLE',
@@ -61,31 +82,35 @@ function createSubmissionController(service) {
         `attachment; filename="${submission.originalFilename.replace(/["\r\n]/g, '_')}"`,
       );
       res.setHeader('X-Content-Type-Options', 'nosniff');
-      fs.createReadStream(storagePath).pipe(res);
+
+      const stream = fs.createReadStream(storagePath);
+      stream.on('error', (error) => {
+        if (!res.headersSent) {
+          res.status(410).json({
+            error: {
+              code: 'FILE_NOT_AVAILABLE',
+              message: 'The stored submission file is not available.',
+            },
+          });
+          return;
+        }
+        res.destroy(error);
+      });
+      stream.pipe(res);
     },
 
     downloadSubmissionReceipt: async (req, res) => {
-      const { submission, storagePath } = await service.getDownload(
+      const { submission, assignmentTitle } = await service.getReceipt(
         req.params.classroomId,
         req.params.assignmentId,
         req.params.submissionId,
         req.authenticatedUser,
       );
-
-      if (!fs.existsSync(storagePath)) {
-        throw new HttpError(
-          410,
-          'FILE_NOT_AVAILABLE',
-          'The stored submission file is not available.',
-        );
-      }
-
-      const assignment = await service.getAssignmentTitle(submission.assignmentId);
       const receipt = [
         'Submission Receipt',
         `Submission ID: ${submission.id}`,
         `Assignment ID: ${submission.assignmentId}`,
-        `Assignment: ${assignment ? assignment.title : 'Assignment'}`,
+        `Assignment: ${assignmentTitle}`,
         `Filename: ${submission.originalFilename}`,
         `Submitted At: ${submission.submittedAt}`,
         `Status: ${submission.status === 'accepted' ? 'Accepted' : 'Superseded'}`,

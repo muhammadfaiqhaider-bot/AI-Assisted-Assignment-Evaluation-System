@@ -368,6 +368,9 @@ confirmed by the group.
 - S03 is implemented and merged.
 - S04 is implemented on the `s04-submission-management` branch; migration,
   unit, PostgreSQL and combined regression evidence is being recorded.
+- S04 audit fixes have been implemented for public DTO exposure,
+  deadline-aware eligibility, superseded downloads, safe streaming, receipt
+  separation, authorization order and startup/transaction cleanup.
 - No slice should be marked complete without implementation, verification
   and human review.
 - Status changes must reflect actual progress; proposed tests are not test

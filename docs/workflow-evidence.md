@@ -243,3 +243,20 @@ is pending; the slice is not accepted or integrated.
   `testing-evidence.md`.
 - **Final slice status:** Implementation complete; browser/manual verification
   and human review pending.
+
+### S04 audit fixes
+
+- Public JSON DTO separation was implemented.
+- Deadline-aware latest-submission, roster and download eligibility was
+  implemented.
+- Superseded submissions are blocked from direct file and receipt access.
+- Safe asynchronous download statting and stream error handling were
+  implemented.
+- Receipt generation no longer requires the original file to exist.
+- Membership/assignment authorization now precedes detailed upload validation.
+- Transaction cleanup now retains files referenced by a committed row.
+- DOCX central-directory and CRC validation were strengthened.
+- Startup reconciliation now closes database resources and leaves a failed
+  startup with a non-zero exit status.
+- The real PostgreSQL HTTP workflow test passed.
+- Human browser verification and human acceptance remain pending.

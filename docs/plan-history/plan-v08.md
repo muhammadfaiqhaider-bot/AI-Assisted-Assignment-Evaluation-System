@@ -41,3 +41,15 @@ The implementation uses the existing nested classroom/assignment routes:
 
 Implementation complete; final browser upload testing and human review remain
 outside the verified automated test evidence.
+
+### Audit-fix update
+
+The read-only S04 audit findings were addressed by separating public
+submission DTOs, joining effective assignment deadlines in latest/roster/
+download queries, blocking superseded downloads, separating receipts from
+file existence, adding safe streaming, authorizing uploads before detailed
+file validation, reconciling ambiguous commit cleanup, strengthening DOCX
+validation and failing startup reliably on storage reconciliation errors.
+
+The real PostgreSQL HTTP workflow test passed. Browser verification and human
+acceptance remain pending.
