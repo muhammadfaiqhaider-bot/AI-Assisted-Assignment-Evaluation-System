@@ -19,6 +19,7 @@ const submissionRepository = require('./repositories/submissionRepository');
 const { createSubmissionService } = require('./services/submissionService');
 const createSubmissionController = require('./controllers/submissionController');
 const createSubmissionRouter = require('./routes/submissionRoutes');
+const { getTrustedOrigins } = require('./middleware/requestSecurity');
 
 function getFrontendOrigin() {
   const configuredOrigin = process.env.FRONTEND_ORIGIN;
@@ -42,6 +43,7 @@ function getFrontendOrigin() {
 }
 
 const frontendOrigin = getFrontendOrigin();
+const trustedOrigins = getTrustedOrigins(frontendOrigin);
 const app = express();
 const authController = authControllerFactory.createAuthController(authService, {
   name: SESSION_COOKIE_NAME,
@@ -49,20 +51,26 @@ const authController = authControllerFactory.createAuthController(authService, {
 });
 
 app.use(cors({
-  origin: frontendOrigin,
+  origin: (origin, callback) => {
+    if (!origin || trustedOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(new HttpError(403, 'INVALID_ORIGIN', 'Request origin is not allowed.'));
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
 }));
 app.use(express.json({ limit: '16kb' }));
 app.use(createSessionMiddleware());
-app.use('/api/auth', createAuthRouter(authController, userRepository, frontendOrigin));
+app.use('/api/auth', createAuthRouter(authController, userRepository, trustedOrigins));
 const classroomService = createClassroomService(classroomRepository);
 const classroomController = classroomControllerFactory(classroomService);
-app.use('/api/classrooms', createClassroomRouter(classroomController, userRepository, frontendOrigin));
+app.use('/api/classrooms', createClassroomRouter(classroomController, userRepository, trustedOrigins));
 const assignmentService = createAssignmentService(assignmentRepository, classroomRepository);
 const assignmentController = assignmentControllerFactory(assignmentService);
-app.use('/api/classrooms', createAssignmentRouter(assignmentController, userRepository, frontendOrigin));
+app.use('/api/classrooms', createAssignmentRouter(assignmentController, userRepository, trustedOrigins));
 const submissionService = createSubmissionService(
   submissionRepository,
   assignmentRepository,
@@ -71,7 +79,7 @@ const submissionService = createSubmissionService(
 const submissionController = createSubmissionController(submissionService);
 app.use(
   '/api/classrooms',
-  createSubmissionRouter(submissionController, userRepository, frontendOrigin),
+  createSubmissionRouter(submissionController, userRepository, trustedOrigins),
 );
 
 app.use((req, res, next) => {
