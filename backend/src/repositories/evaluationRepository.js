@@ -1,5 +1,14 @@
 const { randomUUID } = require('node:crypto');
 const database = require('../config/database');
+const HttpError = require('../middleware/httpError');
+
+function decimalToHundredths(value) {
+  if (typeof value !== 'string' || !/^\d+(?:\.\d{1,2})?$/.test(value)) {
+    throw new HttpError(400, 'INVALID_FINAL_MARK', 'Final marks must be decimal strings with at most two decimal places.');
+  }
+  const [whole, fraction = ''] = value.split('.');
+  return (BigInt(whole) * 100n) + (fraction ? BigInt(fraction.padEnd(2, '0')) : 0n);
+}
 
 async function expireFinalAttempts(maxAttempts) {
   const result = await database.query(
@@ -418,10 +427,505 @@ async function listAssignmentStatuses(classroomId, assignmentId) {
   }));
 }
 
+async function getReviewContext(classroomId, assignmentId, submissionId) {
+  const submission = await database.query(
+    `SELECT s.id, s.assignment_id AS "assignmentId",
+            s.student_id AS "studentId", s.status,
+            s.submitted_at AS "submittedAt",
+            j.status AS "jobStatus",
+            j.last_error_code AS "errorCode",
+            j.last_error_message AS "errorMessage",
+            e.id AS "evaluationId"
+     FROM submissions s
+     JOIN assignments a ON a.id = s.assignment_id
+     LEFT JOIN evaluation_jobs j ON j.submission_id = s.id
+     LEFT JOIN evaluations e ON e.submission_id = s.id
+     WHERE s.id = $1
+       AND s.assignment_id = $2
+       AND s.status = 'accepted'
+       AND s.submitted_at <= a.deadline
+       AND NOT EXISTS (
+         SELECT 1
+         FROM submissions newer
+         JOIN assignments newerAssignment ON newerAssignment.id = newer.assignment_id
+         WHERE newer.assignment_id = s.assignment_id
+           AND newer.student_id = s.student_id
+           AND newer.status = 'accepted'
+           AND newer.submitted_at <= newerAssignment.deadline
+           AND (
+             newer.submitted_at > s.submitted_at
+             OR (newer.submitted_at = s.submitted_at AND newer.id > s.id)
+           )
+       )
+     LIMIT 1`,
+    [submissionId, assignmentId],
+  );
+  if (!submission.rows[0]) {
+    const exists = await database.query(
+      `SELECT id, status FROM submissions WHERE id = $1 AND assignment_id = $2`,
+      [submissionId, assignmentId],
+    );
+    return exists.rows[0]
+      ? { type: 'SUBMISSION_SUPERSEDED' }
+      : null;
+  }
+
+  const row = submission.rows[0];
+  const effectiveStatus = row.jobStatus || 'needs_attention';
+  if (!['ready_for_review', 'needs_attention'].includes(effectiveStatus)) {
+    return { type: 'REVIEW_NOT_AVAILABLE' };
+  }
+  if (effectiveStatus === 'ready_for_review' && !row.evaluationId) {
+    return { type: 'REVIEW_NOT_AVAILABLE' };
+  }
+
+  const rubric = await database.query(
+    `SELECT id, name, description, max_mark AS "maxMark", position
+     FROM rubric_criteria
+     WHERE assignment_id = $1
+     ORDER BY position, id`,
+    [assignmentId],
+  );
+  return {
+    submissionId: String(row.id),
+    studentId: String(row.studentId),
+    status: effectiveStatus,
+    evaluationId: row.evaluationId === null ? null : String(row.evaluationId),
+    errorCode: row.errorCode,
+    errorMessage: row.errorMessage,
+    rubric: rubric.rows.map((criterion) => ({
+      id: String(criterion.id),
+      name: criterion.name,
+      description: criterion.description,
+      maxMark: String(criterion.maxMark),
+      position: Number(criterion.position),
+    })),
+  };
+}
+
+async function getReview(classroomId, assignmentId, submissionId) {
+  const context = await getReviewContext(classroomId, assignmentId, submissionId);
+  if (!context || context.type) {
+    return context;
+  }
+
+  const suggestions = [];
+  if (context.status === 'ready_for_review' && context.evaluationId) {
+    const result = await database.query(
+      `SELECT rubric_criterion_id AS "rubricCriterionId",
+              criterion_name AS "name",
+              criterion_description AS "description",
+              max_mark AS "maxMark",
+              suggested_mark AS "suggestedMark",
+              explanation,
+              position
+       FROM evaluation_criteria
+       WHERE evaluation_id = $1
+       ORDER BY position, id`,
+      [context.evaluationId],
+    );
+    suggestions.push(...result.rows.map((criterion) => ({
+      rubricCriterionId: String(criterion.rubricCriterionId),
+      name: criterion.name,
+      description: criterion.description,
+      maxMark: String(criterion.maxMark),
+      suggestedMark: String(criterion.suggestedMark),
+      explanation: criterion.explanation,
+      position: Number(criterion.position),
+    })));
+  }
+
+  const saved = await database.query(
+    `SELECT fr.reviewed,
+            fr.total_final_marks AS "totalFinalMarks",
+            frc.rubric_criterion_id AS "rubricCriterionId",
+            frc.criterion_name AS "name",
+            frc.criterion_description AS "description",
+            frc.max_mark AS "maxMark",
+            frc.final_mark AS "finalMark",
+            frc.position
+     FROM final_results fr
+     LEFT JOIN final_result_criteria frc ON frc.submission_id = fr.submission_id
+     WHERE fr.submission_id = $1
+     ORDER BY frc.position, frc.id`,
+    [submissionId],
+  );
+  const finalCriteria = saved.rows
+    .filter((row) => row.rubricCriterionId !== null)
+    .map((row) => ({
+      rubricCriterionId: String(row.rubricCriterionId),
+      name: row.name,
+      description: row.description,
+      maxMark: String(row.maxMark),
+      finalMark: String(row.finalMark),
+      position: Number(row.position),
+    }));
+
+  return {
+    review: {
+      submissionId: context.submissionId,
+      evaluationId: context.evaluationId,
+      studentId: context.studentId,
+      status: context.status,
+      reviewed: saved.rows[0]?.reviewed ?? false,
+      suggestions,
+      finalCriteria,
+      totalFinalMarks: saved.rows[0]?.totalFinalMarks
+        ? String(saved.rows[0].totalFinalMarks)
+        : '0.00',
+      errorCode: context.errorCode,
+      errorMessage: context.errorMessage,
+    },
+  };
+}
+
+async function saveReview({ classroomId, assignmentId, submissionId, criteria }) {
+  const client = await database.connect();
+  try {
+    await client.query('BEGIN');
+
+    const assignment = await client.query(
+      `SELECT id FROM assignments WHERE id = $1 AND classroom_id = $2 FOR UPDATE`,
+      [assignmentId, classroomId],
+    );
+    if (!assignment.rows[0]) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    const submission = await client.query(
+      `SELECT s.id, s.student_id AS "studentId", s.status, s.submitted_at AS "submittedAt",
+              j.status AS "jobStatus", j.id AS "jobId", e.id AS "evaluationId"
+       FROM submissions s
+       JOIN assignments a ON a.id = s.assignment_id
+       LEFT JOIN evaluation_jobs j ON j.submission_id = s.id
+       LEFT JOIN evaluations e ON e.submission_id = s.id
+       WHERE s.id = $1
+         AND s.assignment_id = $2
+         AND s.status = 'accepted'
+         AND s.submitted_at <= a.deadline
+       FOR UPDATE OF s`,
+      [submissionId, assignmentId],
+    );
+    if (!submission.rows[0]) {
+      await client.query('ROLLBACK');
+      return { type: 'SUBMISSION_SUPERSEDED' };
+    }
+    const submissionRow = submission.rows[0];
+
+    const latest = await client.query(
+      `SELECT 1
+       FROM submissions current
+       JOIN assignments a ON a.id = current.assignment_id
+       JOIN submissions newer ON newer.assignment_id = current.assignment_id
+         AND newer.student_id = current.student_id
+       WHERE current.id = $3
+         AND current.assignment_id = $1
+         AND current.student_id = $2
+         AND current.status = 'accepted'
+         AND newer.status = 'accepted'
+         AND newer.submitted_at <= a.deadline
+         AND (
+           newer.submitted_at > current.submitted_at
+           OR (newer.submitted_at = current.submitted_at AND newer.id > current.id)
+         )
+       LIMIT 1`,
+      [assignmentId, submissionRow.studentId, submissionId],
+    );
+    if (latest.rows[0]) {
+      await client.query('ROLLBACK');
+      return { type: 'SUBMISSION_SUPERSEDED' };
+    }
+    if (submissionRow.jobId) {
+      const lockedJob = await client.query(
+        'SELECT id, status FROM evaluation_jobs WHERE id = $1 FOR UPDATE',
+        [submissionRow.jobId],
+      );
+      submissionRow.jobStatus = lockedJob.rows[0] ? lockedJob.rows[0].status : null;
+    }
+    if (submissionRow.evaluationId) {
+      await client.query(
+        'SELECT id FROM evaluations WHERE id = $1 FOR UPDATE',
+        [submissionRow.evaluationId],
+      );
+    }
+    const effectiveStatus = submissionRow.jobStatus || 'needs_attention';
+    if (!['ready_for_review', 'needs_attention'].includes(effectiveStatus)) {
+      await client.query('ROLLBACK');
+      return { type: 'REVIEW_NOT_AVAILABLE' };
+    }
+    if (effectiveStatus === 'ready_for_review' && !submissionRow.evaluationId) {
+      await client.query('ROLLBACK');
+      return { type: 'REVIEW_NOT_AVAILABLE' };
+    }
+
+    const rubric = await client.query(
+      `SELECT id, name, description, max_mark AS "maxMark", position
+       FROM rubric_criteria
+       WHERE assignment_id = $1
+       ORDER BY position, id
+       FOR UPDATE`,
+      [assignmentId],
+    );
+
+    if (criteria.length !== rubric.rows.length) {
+      throw new HttpError(409, 'REVIEW_CRITERIA_CHANGED', 'The assignment rubric changed while the review was being saved.');
+    }
+
+    await client.query(
+      `INSERT INTO final_results (
+         submission_id, evaluation_id, assignment_id, student_id,
+         total_final_marks, reviewed, reviewed_at, updated_at
+       )
+       VALUES ($1, $2, $3, $4, 0.00, FALSE, NULL, NOW())
+       ON CONFLICT (submission_id) DO UPDATE
+       SET evaluation_id = EXCLUDED.evaluation_id,
+           assignment_id = EXCLUDED.assignment_id,
+           student_id = EXCLUDED.student_id,
+           total_final_marks = 0.00,
+           reviewed = FALSE,
+           reviewed_at = NULL,
+           updated_at = NOW()
+       RETURNING submission_id AS "submissionId"`,
+      [
+        submissionId,
+        submissionRow.evaluationId,
+        assignmentId,
+        submissionRow.studentId,
+      ],
+    );
+
+    await client.query(
+      'DELETE FROM final_result_criteria WHERE submission_id = $1',
+      [submissionId],
+    );
+
+    const rubricById = new Map(rubric.rows.map((criterion) => [
+      String(criterion.id),
+      criterion,
+    ]));
+    const submittedIds = new Set();
+    const finalCriteria = [];
+    for (const criterion of criteria) {
+      const criterionId = String(criterion.rubricCriterionId);
+      const rubricCriterion = rubricById.get(criterionId);
+      if (!rubricCriterion) {
+        throw new HttpError(409, 'REVIEW_CRITERIA_CHANGED', 'The assignment rubric changed while the review was being saved.');
+      }
+      if (submittedIds.has(criterionId)) {
+        throw new HttpError(409, 'REVIEW_CRITERIA_CHANGED', 'The assignment rubric changed while the review was being saved.');
+      }
+      submittedIds.add(criterionId);
+      if (
+        decimalToHundredths(criterion.finalMark)
+        > decimalToHundredths(String(rubricCriterion.maxMark))
+      ) {
+        throw new HttpError(409, 'REVIEW_CRITERIA_CHANGED', 'A criterion maximum changed while the review was being saved.');
+      }
+      const inserted = await client.query(
+        `INSERT INTO final_result_criteria (
+           submission_id, rubric_criterion_id, criterion_name,
+           criterion_description, max_mark, final_mark, position
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING rubric_criterion_id AS "rubricCriterionId",
+                   criterion_name AS "name",
+                   criterion_description AS "description",
+                   max_mark AS "maxMark",
+                   final_mark AS "finalMark",
+                   position`,
+        [
+          submissionId,
+          rubricCriterion.id,
+          rubricCriterion.name,
+          rubricCriterion.description,
+          rubricCriterion.maxMark,
+          criterion.finalMark,
+          rubricCriterion.position,
+        ],
+      );
+      finalCriteria.push({
+        rubricCriterionId: String(inserted.rows[0].rubricCriterionId),
+        name: inserted.rows[0].name,
+        description: inserted.rows[0].description,
+        maxMark: String(inserted.rows[0].maxMark),
+        finalMark: String(inserted.rows[0].finalMark),
+        position: Number(inserted.rows[0].position),
+      });
+    }
+
+    if (submittedIds.size !== rubricById.size) {
+      throw new HttpError(409, 'REVIEW_CRITERIA_CHANGED', 'The assignment rubric changed while the review was being saved.');
+    }
+
+    const total = await client.query(
+      `SELECT COALESCE(SUM(final_mark), 0.00) AS "totalFinalMarks"
+       FROM final_result_criteria
+       WHERE submission_id = $1`,
+      [submissionId],
+    );
+    await client.query(
+      `UPDATE final_results
+       SET total_final_marks = $2, updated_at = NOW()
+       WHERE submission_id = $1`,
+      [submissionId, total.rows[0].totalFinalMarks],
+    );
+    await client.query('COMMIT');
+    return {
+      status: effectiveStatus,
+      finalCriteria,
+      totalFinalMarks: String(total.rows[0].totalFinalMarks),
+    };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function completeReview(classroomId, assignmentId, submissionId) {
+  const client = await database.connect();
+  try {
+    await client.query('BEGIN');
+
+    const assignment = await client.query(
+      `SELECT id FROM assignments WHERE id = $1 AND classroom_id = $2 FOR UPDATE`,
+      [assignmentId, classroomId],
+    );
+    if (!assignment.rows[0]) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    const submission = await client.query(
+      `SELECT s.id, s.student_id AS "studentId", s.status, s.submitted_at AS "submittedAt",
+              j.status AS "jobStatus", j.id AS "jobId"
+       FROM submissions s
+       JOIN assignments a ON a.id = s.assignment_id
+       LEFT JOIN evaluation_jobs j ON j.submission_id = s.id
+       WHERE s.id = $1
+         AND s.assignment_id = $2
+         AND s.status = 'accepted'
+         AND s.submitted_at <= a.deadline
+       FOR UPDATE OF s`,
+      [submissionId, assignmentId],
+    );
+    if (!submission.rows[0]) {
+      await client.query('ROLLBACK');
+      return { type: 'SUBMISSION_SUPERSEDED' };
+    }
+    const submissionRow = submission.rows[0];
+    if (submissionRow.jobId) {
+      const lockedJob = await client.query(
+        'SELECT id, status FROM evaluation_jobs WHERE id = $1 FOR UPDATE',
+        [submissionRow.jobId],
+      );
+      submissionRow.jobStatus = lockedJob.rows[0] ? lockedJob.rows[0].status : null;
+    }
+    const effectiveStatus = submissionRow.jobStatus || 'needs_attention';
+    if (!['ready_for_review', 'needs_attention'].includes(effectiveStatus)) {
+      await client.query('ROLLBACK');
+      return { type: 'REVIEW_NOT_AVAILABLE' };
+    }
+
+    const latest = await client.query(
+      `SELECT 1
+       FROM submissions current
+       JOIN assignments a ON a.id = current.assignment_id
+       JOIN submissions newer ON newer.assignment_id = current.assignment_id
+         AND newer.student_id = current.student_id
+       WHERE current.id = $3
+         AND current.assignment_id = $1
+         AND current.student_id = $2
+         AND current.status = 'accepted'
+         AND newer.status = 'accepted'
+         AND newer.submitted_at <= a.deadline
+         AND (
+           newer.submitted_at > current.submitted_at
+           OR (newer.submitted_at = current.submitted_at AND newer.id > current.id)
+         )
+       LIMIT 1`,
+      [assignmentId, submissionRow.studentId, submissionId],
+    );
+    if (latest.rows[0]) {
+      await client.query('ROLLBACK');
+      return { type: 'SUBMISSION_SUPERSEDED' };
+    }
+
+    const rubric = await client.query(
+      `SELECT id FROM rubric_criteria
+       WHERE assignment_id = $1
+       ORDER BY position, id
+       FOR UPDATE`,
+      [assignmentId],
+    );
+    const finalResult = await client.query(
+      `SELECT reviewed, total_final_marks AS "totalFinalMarks"
+       FROM final_results
+       WHERE submission_id = $1
+       FOR UPDATE`,
+      [submissionId],
+    );
+    if (!finalResult.rows[0]) {
+      await client.query('ROLLBACK');
+      return { type: 'REVIEW_INCOMPLETE' };
+    }
+    const saved = await client.query(
+      `SELECT rubric_criterion_id AS "rubricCriterionId"
+       FROM final_result_criteria
+       WHERE submission_id = $1
+       ORDER BY position, id
+       FOR UPDATE`,
+      [submissionId],
+    );
+    if (saved.rows.length !== rubric.rows.length) {
+      await client.query('ROLLBACK');
+      return { type: 'REVIEW_INCOMPLETE' };
+    }
+    const savedIds = saved.rows.map((row) => String(row.rubricCriterionId));
+    const rubricIds = rubric.rows.map((criterion) => String(criterion.id));
+    if (
+      savedIds.length !== rubricIds.length
+      || new Set(savedIds).size !== rubricIds.length
+      || !rubricIds.every((id) => savedIds.includes(id))
+    ) {
+      await client.query('ROLLBACK');
+      return { type: 'REVIEW_INCOMPLETE' };
+    }
+
+    const completed = await client.query(
+      `UPDATE final_results
+       SET reviewed = TRUE, reviewed_at = NOW(), updated_at = NOW()
+       WHERE submission_id = $1
+       RETURNING total_final_marks AS "totalFinalMarks"`,
+      [submissionId],
+    );
+    await client.query('COMMIT');
+    return {
+      review: {
+        submissionId,
+        reviewed: true,
+        status: effectiveStatus,
+        totalFinalMarks: String(completed.rows[0].totalFinalMarks),
+      },
+    };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   claimNext,
   complete,
+  completeReview,
   fail,
   getContext,
+  getReview,
+  getReviewContext,
   listAssignmentStatuses,
+  saveReview,
 };
