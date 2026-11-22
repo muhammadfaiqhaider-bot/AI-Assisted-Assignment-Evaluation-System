@@ -375,3 +375,210 @@ a:hover {
     grid-template-columns: 1fr;
   }
 }
+
+.review-section {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e1e6f0;
+}
+
+.review-section > h5,
+.review-panel > h6 {
+  margin: 0.25rem 0 0.75rem;
+  font-size: 1rem;
+}
+
+.review-all-complete,
+.review-all-pending {
+  margin: 0 0 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.review-all-complete {
+  color: #236449;
+}
+
+.review-all-pending {
+  color: #66718a;
+}
+
+.review-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.review-roster-table,
+.review-criteria-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  text-align: left;
+}
+
+.review-roster-table th,
+.review-roster-table td,
+.review-criteria-table th,
+.review-criteria-table td {
+  padding: 0.65rem 0.5rem;
+  border-bottom: 1px solid #e1e6f0;
+  vertical-align: top;
+}
+
+.review-roster-table th,
+.review-criteria-table th {
+  color: #526079;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.review-status,
+.review-badge {
+  display: inline-block;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.35rem;
+  background: #e9edf7;
+  color: #34415d;
+  white-space: nowrap;
+}
+
+.review-status-needs_attention {
+  background: #fff0e7;
+  color: #87421f;
+}
+
+.review-status-ready_for_review {
+  background: #e7f6ef;
+  color: #236449;
+}
+
+.review-badge-done {
+  background: #e7f6ef;
+  color: #236449;
+}
+
+.review-badge-pending {
+  background: #fff0e7;
+  color: #87421f;
+}
+
+.review-row-error,
+.review-criterion-description {
+  display: block;
+  margin-top: 0.25rem;
+  color: #66718a;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.review-no-submission {
+  color: #9aa3b5;
+}
+
+.review-action {
+  min-height: 2.2rem;
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.82rem;
+}
+
+.review-panel {
+  margin-top: 1rem;
+  padding: 0.9rem;
+  border: 1px solid #dfe5f0;
+  border-radius: 0.65rem;
+  background: #fbfcff;
+}
+
+.review-ai-note,
+.review-manual-note,
+.review-unsaved-note {
+  margin: 0.65rem 0;
+  padding: 0.7rem;
+  border-radius: 0.5rem;
+  font-size: 0.86rem;
+}
+
+.review-ai-note {
+  color: #34415d;
+  background: #eef2ff;
+}
+
+.review-manual-note {
+  color: #87421f;
+  background: #fff0e7;
+}
+
+.review-manual-note p {
+  margin: 0.35rem 0 0;
+}
+
+.review-use-all,
+.review-use-one {
+  min-height: 2.25rem;
+  margin: 0.5rem 0 0;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.82rem;
+}
+
+.review-criteria-table input {
+  min-width: 7rem;
+}
+
+.review-criteria-table input[aria-invalid="true"] {
+  border-color: #a52e37;
+}
+
+.review-field-error {
+  display: block;
+  margin-top: 0.3rem;
+  color: #a52e37;
+  font-size: 0.8rem;
+}
+
+.review-validation-error {
+  margin: 0.65rem 0;
+  padding: 0.7rem;
+  border: 1px solid #f0c4c6;
+  border-radius: 0.5rem;
+  color: #a52e37;
+  background: #fff3f3;
+  font-size: 0.88rem;
+}
+
+.review-suggestion strong {
+  display: block;
+}
+
+.review-suggestion p {
+  margin: 0.25rem 0 0;
+  color: #526079;
+  overflow-wrap: anywhere;
+}
+
+.review-action-message,
+.review-total {
+  margin: 0.65rem 0;
+}
+
+.review-unsaved-note {
+  color: #744f00;
+  background: #fff7dc;
+}
+
+.review-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.review-buttons .button {
+  margin-top: 0;
+}
+
+@media (max-width: 600px) {
+  .review-roster-table,
+  .review-criteria-table {
+    min-width: 34rem;
+  }
+}
