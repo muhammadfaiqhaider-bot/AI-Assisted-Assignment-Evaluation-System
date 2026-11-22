@@ -466,7 +466,7 @@ is pending; the slice is not accepted or integrated.
 - **Integration and Git commit/PR reference:** Branch `s06-teacher-review`.
   Commits: `86736c8` (Stage A), `83f3637` (Stage B), `67c78bc` (Stage C UI),
   `df765f3` (validation messages), `3f0fce0` (initial documentation). PR:
-  [add link when opened].
+  [[add link when opened](https://github.com/muhammadfaiqhaider-bot/AI-Assisted-Assignment-Evaluation-System/pull/2)].
 - **Final slice status:** Implementation, automated verification and a local
   browser check are complete; teammate review and merge approval remain
   pending.
