@@ -330,11 +330,169 @@ function AssignmentRow({ classroomId, assignment, csrfToken, onRefresh, onError 
           )}
         </>
       )}
+      <TeacherSubmissionsPanel
+        classroomId={classroomId}
+        assignmentId={assignment.id}
+      />
     </article>
   );
 }
 
-function StudentAssignments({ classroomId }) {
+function SubmissionPanel({ classroomId, assignmentId, csrfToken, deadline }) {
+  const [file, setFile] = useState(null);
+  const [submission, setSubmission] = useState(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api.getMyLatestSubmission(classroomId, assignmentId)
+      .then((result) => {
+        if (active) setSubmission(result.submission);
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message);
+      });
+    return () => { active = false; };
+  }, [classroomId, assignmentId]);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    if (!file) {
+      setError('Select a PDF, DOC or DOCX file.');
+      return;
+    }
+    setIsUploading(true);
+    try {
+      const result = await api.uploadSubmission(
+        classroomId,
+        assignmentId,
+        file,
+        csrfToken,
+      );
+      setSubmission(result.submission);
+      setFile(null);
+      setNotice('Submission uploaded successfully.');
+    } catch (uploadError) {
+      setError(uploadError.message);
+    } finally {
+      setIsUploading(false);
+    }
+  }
+
+  async function downloadReceipt() {
+    if (!submission) return;
+    try {
+      await api.downloadSubmissionReceipt(classroomId, assignmentId, submission.id);
+    } catch (downloadError) {
+      setError(downloadError.message);
+    }
+  }
+
+  const deadlinePassed = new Date(deadline).getTime() <= Date.now();
+
+  return (
+    <div className="submission-panel">
+      <h5>Submission</h5>
+      {submission && (
+        <p className="muted">
+          Latest: {submission.originalFilename} ({submission.fileSizeBytes} bytes)
+          {' '}at {parseUtcTimestamp(submission.submittedAt).toLocaleString()}
+        </p>
+      )}
+      {deadlinePassed ? (
+        <p className="form-error">The submission deadline has passed.</p>
+      ) : (
+        <form onSubmit={handleSubmit}>
+          <label htmlFor={`submission-file-${assignmentId}`}>Choose PDF, DOC or DOCX</label>
+          <input
+            id={`submission-file-${assignmentId}`}
+            type="file"
+            accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            onChange={(event) => setFile(event.target.files?.[0] || null)}
+          />
+          {file && (
+            <p className="muted">
+              Selected: {file.name} ({file.size} bytes)
+            </p>
+          )}
+          <button className="button" type="submit" disabled={isUploading}>
+            {isUploading ? 'Uploading...' : submission ? 'Resubmit file' : 'Submit file'}
+          </button>
+        </form>
+      )}
+      {submission && (
+        <button className="text-button" type="button" onClick={downloadReceipt}>
+          Download receipt
+        </button>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {notice && <p className="form-success" role="status">{notice}</p>}
+    </div>
+  );
+}
+
+function TeacherSubmissionsPanel({ classroomId, assignmentId }) {
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    api.listAssignmentSubmissions(classroomId, assignmentId)
+      .then((value) => {
+        if (active) setResult(value);
+      })
+      .catch((loadError) => {
+        if (active) setError(loadError.message);
+      });
+    return () => { active = false; };
+  }, [classroomId, assignmentId]);
+
+  async function handleDownload(submissionId) {
+    try {
+      await api.downloadSubmission(classroomId, assignmentId, submissionId);
+    } catch (downloadError) {
+      setError(downloadError.message);
+    }
+  }
+
+  return (
+    <div className="submission-panel">
+      <h5>Submissions</h5>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {result ? (
+        <ul className="member-list">
+          {result.students.map((student) => (
+            <li key={student.studentId}>
+              <span>
+                {student.email} — {student.submitted ? 'Submitted' : 'Not submitted'}
+                {student.submission && (
+                  <> at {parseUtcTimestamp(student.submission.submittedAt).toLocaleString()}</>
+                )}
+              </span>
+              {student.submission && (
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={() => handleDownload(student.submission.id)}
+                >
+                  Download
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">Loading submissions...</p>
+      )}
+    </div>
+  );
+}
+
+function StudentAssignments({ classroomId, csrfToken }) {
   const [assignments, setAssignments] = useState([]);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -398,6 +556,12 @@ function StudentAssignments({ classroomId }) {
             ) : (
               <p className="muted">No rubric criteria.</p>
             )}
+            <SubmissionPanel
+              classroomId={classroomId}
+              assignmentId={assignment.id}
+              csrfToken={csrfToken}
+              deadline={assignment.deadline}
+            />
           </article>
         ))
       ) : (
@@ -546,7 +710,7 @@ function ClassroomCard({ classroom, role, csrfToken, onRefresh, onError, onNotic
           <button className="button button-secondary" type="button" onClick={handleLeave}>
             Leave classroom
           </button>
-          <StudentAssignments classroomId={classroom.id} />
+          <StudentAssignments classroomId={classroom.id} csrfToken={csrfToken} />
         </>
       )}
     </article>

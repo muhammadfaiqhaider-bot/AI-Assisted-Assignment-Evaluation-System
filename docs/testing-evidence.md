@@ -728,3 +728,106 @@ implements a suitable role-protected backend endpoint.
   session.
 - **HTTPS cookie behaviour, performance and deployment:** Not Run.
 - **Human code review and acceptance:** recorded in `workflow-evidence.md`.
+
+## S04 — Submission Management
+
+### S04 test run record
+
+- **Run date:** 2026-11-22
+- **Branch:** `s04-submission-management`
+- **Migration result:** `npm run migrate --prefix backend` applied migrations
+  001 through 004 successfully.
+- **Focused unit and validation command:**
+  `npm run test:submissions --prefix backend`
+- **Focused result:** 8 passed, 0 failed, 1 PostgreSQL integration test skipped
+  when run without `--env-file`.
+- **Explicit PostgreSQL command:**
+  `cd backend; node --env-file=.env --test test/submissions.test.js`
+- **PostgreSQL result:** 9 passed, 0 failed, 0 skipped.
+- **S01 explicit command:**
+  `cd backend; node --env-file=.env --test test/auth.test.js`
+- **S01 result:** 14 passed, 0 failed.
+- **S02 explicit command:**
+  `cd backend; node --env-file=.env --test test/classrooms.test.js`
+- **S02 result:** 8 passed, 0 failed.
+- **S03 explicit command:**
+  `cd backend; node --env-file=.env --test test/assignments.test.js`
+- **S03 result:** 4 passed, 0 failed.
+- **Full backend command:** `npm run test:backend`
+- **Full backend result:** 33 passed, 0 failed, 2 PostgreSQL integration tests
+  skipped in that test invocation.
+- **Frontend command:** `npm run build:frontend`
+- **Frontend result:** Vite production build passed.
+
+### S04 limitations
+
+- Browser upload/download testing has not been executed.
+- Concurrent HTTP upload testing has not been added.
+- Membership removal versus upload race testing is implemented in the
+  locking design but was not separately executed.
+- No Gemini or AI evaluation behavior was implemented or tested.
+
+### S04 audit fixes verification
+
+- **Audit-fix date:** 2026-11-22.
+- Public submission responses now use a DTO that excludes `storageKey`,
+  `sha256`, `studentId`, and `createdAt`.
+- Latest-submission, teacher-roster and download eligibility now join the
+  effective assignment deadline.
+- Superseded submissions are rejected for direct download and receipt access.
+- Download streaming now performs asynchronous file statting and stream error
+  handling instead of `existsSync()` plus an unhandled stream.
+- Receipt metadata retrieval is separated from original-file existence.
+- Upload authorization now occurs before file-format validation.
+- Transaction catch cleanup reconciles `storage_key` before removing a file.
+- DOCX validation now verifies central-directory entries, CRC values,
+  local-header names and required Office XML entries.
+- Startup reconciliation failures close the database pool and fail startup.
+
+### S04 audit-fix test run
+
+- **Focused result:** 8 passed, 0 failed, 1 PostgreSQL integration test skipped
+  when run without `DATABASE_URL`.
+- **Explicit PostgreSQL workflow:** 9 passed, 0 failed, 0 skipped.
+- The PostgreSQL workflow test exercises:
+  - Real Express multipart upload
+  - Public DTO fields
+  - Rubric locking
+  - Resubmission/superseding
+  - Invalid resubmission preservation
+  - Deadline eligibility
+  - Student and teacher download
+  - Unauthorized download
+  - Superseded download rejection
+  - Receipt when the original file is missing
+  - Missing-file download error
+  - Oversized multipart route
+  - Teacher and non-member upload rejection
+- **Full backend result:** 33 passed, 0 failed, 2 PostgreSQL integration tests
+  skipped in the no-`--env-file` full-suite invocation.
+- **S01 result:** 14 passed, 0 failed.
+- **S02 result:** 8 passed, 0 failed.
+- **S03 result:** 4 passed, 0 failed.
+- **Frontend build:** passed.
+- **Backend dependency audit:** 0 vulnerabilities.
+
+## Classroom joining origin regression
+
+- **Run date:** 2026-11-22.
+- **Root cause:** The trusted-origin validator compared the request Origin
+  against only `FRONTEND_ORIGIN`. Browsers opening Vite through
+  `127.0.0.1:5173` while the environment configured `localhost:5173` could
+  send a valid authenticated Student join request with a different but
+  equivalent local Origin.
+- **Fix verification:** A real HTTP reproduction logged in a temporary
+  Teacher and Student, created a classroom, joined from
+  `http://127.0.0.1:5173`, and verified duplicate joining:
+  - Student login: 200
+  - Classroom create: 201
+  - Valid join: 200
+  - Duplicate join: 409 `ALREADY_CLASSROOM_MEMBER`
+- **Classroom suite:** 8 passed, 0 failed.
+- **Authentication suite:** 15 passed, 0 failed.
+- **Full backend suite:** 34 passed, 0 failed, 2 PostgreSQL integration tests
+  skipped in the no-`--env-file` invocation.
+- **Frontend production build:** passed.

@@ -224,3 +224,55 @@ is pending; the slice is not accepted or integrated.
 - **Final slice status:** Implementation complete and verified locally;
   merged to `main` via PR #1 on 2026-11-21 after review by the slice owner
   (no separate teammate review recorded).
+
+## S04 — Submission Management
+
+- **Date:** 2026-11-22
+- **Responsible member:** TBD — implementation work has not been assigned or
+  independently reviewed.
+- **Plan version:** v08.
+- **Implementation state:** Implemented on
+  `s04-submission-management`; human review pending.
+- **Scope:** Student uploads/resubmissions, private storage, submission
+  metadata, latest-submission selection, teacher rosters/downloads and
+  existing rubric-lock integration.
+- **AI workflow:** AI-assisted implementation using Copilot SDK in VS Code.
+- **Human reviewer's decision:** Pending.
+- **Tests performed:** Focused S04 unit tests; migration 004; S01/S02/S03/S04
+  targeted suites; frontend production build. Exact results are recorded in
+  `testing-evidence.md`.
+- **Final slice status:** Implementation complete; browser/manual verification
+  and human review pending.
+
+### S04 audit fixes
+
+- Public JSON DTO separation was implemented.
+- Deadline-aware latest-submission, roster and download eligibility was
+  implemented.
+- Superseded submissions are blocked from direct file and receipt access.
+- Safe asynchronous download statting and stream error handling were
+  implemented.
+- Receipt generation no longer requires the original file to exist.
+- Membership/assignment authorization now precedes detailed upload validation.
+- Transaction cleanup now retains files referenced by a committed row.
+- DOCX central-directory and CRC validation were strengthened.
+- Startup reconciliation now closes database resources and leaves a failed
+  startup with a non-zero exit status.
+- The real PostgreSQL HTTP workflow test passed.
+- Human browser verification and human acceptance remain pending.
+
+### Classroom joining bug fix
+
+- **Date:** 2026-11-22.
+- **Root cause:** The backend trusted-origin policy treated
+  `localhost:5173` and `127.0.0.1:5173` as unrelated origins even though
+  they are equivalent local Vite development origins.
+- **Fix:** Added a narrowly scoped development-origin alias generation.
+  Production/non-local origins remain exact-match only. Authentication,
+  session role checks, CSRF validation and classroom membership checks remain
+  unchanged.
+- **Verification:** Classroom and authentication suites passed. A real HTTP
+  temporary-account reproduction verified Student login, classroom creation,
+  valid join with the `127.0.0.1:5173` origin and duplicate-join rejection.
+- **Browser limitation:** The fix was not verified in an interactive Chrome
+  browser session in this run.

@@ -134,3 +134,81 @@ export function updateAssignment(classroomId, assignmentId, payload, csrfToken) 
     { method: 'PATCH', body: payload, csrfToken },
   );
 }
+
+export async function uploadSubmission(classroomId, assignmentId, file, csrfToken) {
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const response = await fetch(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/submissions`,
+    {
+      method: 'POST',
+      headers: { 'X-CSRF-Token': csrfToken },
+      credentials: 'include',
+      body: formData,
+    },
+  );
+  const text = await response.text();
+  const payload = text ? JSON.parse(text) : null;
+  if (!response.ok) {
+    throw new ApiError(
+      payload?.error?.message || 'The submission could not be uploaded.',
+      response.status,
+    );
+  }
+  return payload;
+}
+
+export function getMyLatestSubmission(classroomId, assignmentId) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/submissions/me`,
+  );
+}
+
+export function listAssignmentSubmissions(classroomId, assignmentId) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/submissions`,
+  );
+}
+
+async function downloadFile(path, fallbackName) {
+  const response = await fetch(path, { credentials: 'include' });
+  if (!response.ok) {
+    const text = await response.text();
+    let payload = null;
+    try {
+      payload = text ? JSON.parse(text) : null;
+    } catch {}
+    throw new ApiError(
+      payload?.error?.message || 'The file could not be downloaded.',
+      response.status,
+    );
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get('Content-Disposition') || '';
+  const filenameMatch = disposition.match(/filename="([^"]+)"/);
+  const filename = filenameMatch ? filenameMatch[1] : fallbackName;
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export function downloadSubmission(classroomId, assignmentId, submissionId) {
+  return downloadFile(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/submissions/${encodeURIComponent(submissionId)}/download`,
+    `submission-${submissionId}`,
+  );
+}
+
+export function downloadSubmissionReceipt(classroomId, assignmentId, submissionId) {
+  return downloadFile(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/submissions/${encodeURIComponent(submissionId)}/receipt`,
+    `submission-${submissionId}-receipt.txt`,
+  );
+}

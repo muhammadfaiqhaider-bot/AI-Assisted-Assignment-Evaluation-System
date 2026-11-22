@@ -1,9 +1,30 @@
 const { timingSafeEqual } = require('node:crypto');
 const HttpError = require('./httpError');
 
-function createTrustedOriginValidator(trustedOrigin) {
+function getTrustedOrigins(trustedOrigin) {
+  const origins = new Set([trustedOrigin]);
+
+  try {
+    const parsed = new URL(trustedOrigin);
+    if (parsed.hostname === 'localhost') {
+      parsed.hostname = '127.0.0.1';
+      origins.add(parsed.origin);
+    } else if (parsed.hostname === '127.0.0.1') {
+      parsed.hostname = 'localhost';
+      origins.add(parsed.origin);
+    }
+  } catch {}
+
+  return [...origins];
+}
+
+function createTrustedOriginValidator(trustedOrigins) {
+  const allowedOrigins = new Set(
+    Array.isArray(trustedOrigins) ? trustedOrigins : [trustedOrigins],
+  );
+
   return function validateTrustedOrigin(req, res, next) {
-    if (req.get('Origin') !== trustedOrigin) {
+    if (!allowedOrigins.has(req.get('Origin'))) {
       return next(new HttpError(403, 'INVALID_ORIGIN', 'Request origin is not allowed.'));
     }
 
@@ -38,5 +59,6 @@ function requireCsrfToken(req, res, next) {
 
 module.exports = {
   createTrustedOriginValidator,
+  getTrustedOrigins,
   requireCsrfToken,
 };

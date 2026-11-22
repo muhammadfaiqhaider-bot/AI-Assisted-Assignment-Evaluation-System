@@ -181,13 +181,9 @@ function createClassroomService(repository, options = {}) {
 
   async function leaveClassroom(studentId, rawClassroomId) {
     const classroomId = validateId(rawClassroomId, 'Classroom ID');
-    const membership = await repository.findMembership(classroomId, studentId);
-
-    if (!membership) {
+    if (!(await repository.removeMembership(classroomId, studentId))) {
       throw new HttpError(404, 'CLASSROOM_MEMBERSHIP_NOT_FOUND', 'Classroom membership was not found.');
     }
-
-    await repository.removeMembership(classroomId, studentId);
   }
 
   return {

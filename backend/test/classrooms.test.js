@@ -174,7 +174,7 @@ function createTestApp() {
   app.use('/api/classrooms', createClassroomRouter(
     classroomControllerFactory(service),
     userRepository,
-    trustedOrigin,
+    [trustedOrigin, 'http://127.0.0.1:5173'],
   ));
   app.use((req, res, next) => {
     next(new HttpError(404, 'NOT_FOUND', 'The requested resource was not found.'));
@@ -281,6 +281,7 @@ test('students join by code while classroom details remain scoped to members', a
   const joined = await makeRequest(baseUrl, '/api/classrooms/join', {
     method: 'POST',
     session: 'student-session',
+    origin: 'http://127.0.0.1:5173',
     body: { joinCode: code.toLowerCase() },
   });
   assert.equal(joined.response.status, 200);

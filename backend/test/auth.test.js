@@ -11,6 +11,7 @@ const app = require('../src/app');
 const database = require('../src/config/database');
 const { cookieOptions, SESSION_COOKIE_NAME } = require('../src/config/session');
 const { requireRole } = require('../src/middleware/authentication');
+const { getTrustedOrigins } = require('../src/middleware/requestSecurity');
 
 const frontendOrigin = process.env.FRONTEND_ORIGIN;
 const teacherEmail = `teacher-${randomUUID()}@example.test`;
@@ -242,6 +243,17 @@ test('regenerates the session on login and persists it in PostgreSQL', async () 
   assert.match(cookieHeader, /SameSite=Lax/i);
   assert.equal(cookieOptions.secure, process.env.NODE_ENV === 'production');
   assert.equal(/;\s*Secure(?:;|$)/i.test(cookieHeader), cookieOptions.secure);
+});
+
+test('allows the localhost and 127.0.0.1 development origins', () => {
+  assert.deepEqual(
+    getTrustedOrigins('http://localhost:5173').sort(),
+    ['http://127.0.0.1:5173', 'http://localhost:5173'].sort(),
+  );
+  assert.deepEqual(
+    getTrustedOrigins('http://127.0.0.1:5173').sort(),
+    ['http://127.0.0.1:5173', 'http://localhost:5173'].sort(),
+  );
 });
 
 test('enables Secure cookies in the production configuration', () => {

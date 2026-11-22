@@ -345,6 +345,20 @@ a:hover {
   margin: 0.25rem 0;
 }
 
+.submission-panel {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #e1e6f0;
+}
+
+.submission-panel form {
+  margin-top: 0.35rem;
+}
+
+.submission-panel input[type="file"] {
+  padding: 0.45rem;
+}
+
 @media (max-width: 480px) {
   .auth-card,
   .landing-card,
