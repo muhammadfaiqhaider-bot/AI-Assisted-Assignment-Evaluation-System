@@ -363,3 +363,67 @@ is pending; the slice is not accepted or integrated.
 - **Final slice status:** Implementation, automated verification and the
   requester-reported local status smoke test are complete; teammate review
   and merge approval remain pending.
+  ## S06 — Teacher Review
+
+- **Date:** 2026-11-22.
+- **Responsible member:** i253125 (requester); roster name to be confirmed.
+- **Requirements and project context loaded:** [PRD.md](./PRD.md),
+  [plan.md](./plan.md), [architecture.md](./architecture.md),
+  [ADRs.md](./ADRs.md), [AGENTS.md](./AGENTS.md), S03 assignment/rubric
+  code, S05 evaluation tables, repository, status endpoint and PostgreSQL
+  fixtures, and the existing teacher assignment page and `api.js` helpers.
+- **Refined acceptance criteria:** See plan.md, S06. Teacher-only review with
+  exact decimal marks, a database-calculated total, stale-submission
+  protection, manual grading for `needs_attention`, an additive roster
+  extension and no student visibility.
+- **AI workflow mode:** HITL, with a human review gate after each of three
+  stages.
+- **Reason for choosing the mode:** Final marks are academic records. Locking,
+  stale-submission handling, concurrency and access control are consequential
+  and needed human review before the next stage began.
+- **AI tool used:** Copilot agent in VS Code for implementation; a separate
+  AI chat assistant was used to review diffs and write stage prompts. [CONFIRM
+  and name the assistant.]
+- **AI task/prompt reference:** Stage A, B and C prompts in the requester's
+  Copilot chat; no external issue or pull request was referenced.
+- **Implementation plan before coding:** Approved SQL for migration 006 keyed
+  by `submission_id`; lock order assignment → submission → job → evaluation →
+  rubric → final result; separate tables from the AI data; three stages with
+  review between them.
+- **Stage A (migration, repository, service):** Reviewed the full diff. All 20
+  tests passed but all mocked the database, so the new SQL had never run.
+  Decision: **Revise**. Six fixes requested (A–F, see testing-evidence.md,
+  issues 1–5 and the PostgreSQL repository tests). After the revision the
+  full suite was 57 passed, and the real-database test exposed the timestamp
+  precision bug (issue 6). Decision: **Accept**. Committed as `86736c8`.
+- **Stage B (routes, roster, API tests):** The agent's first run skipped the
+  PostgreSQL tests because `DATABASE_URL` was unset. The requester ran the
+  suite with `--env-file=.env`: 60 passed, 0 skipped. Review found the broad
+  `router.use(requireAuthentication)` and missing write-access tests.
+  Decision: **Revise**. The agent moved authentication onto each route and
+  added Student, foreign-teacher and unauthenticated PATCH/POST tests plus a
+  deterministic stale-complete case. Committed as `83f3637`.
+- **Stage C (UI):** The agent presented a plan before editing. Decision:
+  **Approve with changes**: a separate `TeacherReview.jsx` with only a minimal
+  change to `ClassroomsPage.jsx` and `.review-` prefixed CSS appended, optional
+  "Use AI suggestion" buttons that only fill the form, and the label
+  "Error / Needs attention". Build passed. Frontend commit: [CONFIRM hash].
+- **AI output accepted, revised or rejected:** Accepted after revision at each
+  stage. Rejected: tests that mocked the database as proof of SQL behaviour,
+  the plain-`Error` rubric mismatch path, the JavaScript-calculated total, and
+  router-wide authentication.
+- **Human reviewer's implementation decision and reasoning:** Stage-by-stage
+  decisions above were made by the requester with AI-assisted diff review.
+  Teammate review and merge approval: Pending.
+- **Tests performed:** See [testing-evidence.md](./testing-evidence.md), S06.
+- **Known limitations:** AI-suggestion buttons, the post-completion edit
+  notice, resubmission while reviewing and a second teacher account were not
+  browser-tested. No frontend component tests or load tests. Marks released to
+  students are S07.
+- **Plan version used:** v12; prior snapshots remain unchanged.
+- **Integration and Git commit/PR reference:** Branch `s06-teacher-review`;
+  commits `86736c8`, `83f3637`, frontend [CONFIRM]; docs [CONFIRM]. PR:
+  [add link when opened].
+- **Final slice status:** Implementation, automated verification and a local
+  browser check are complete; teammate review and merge approval remain
+  pending.

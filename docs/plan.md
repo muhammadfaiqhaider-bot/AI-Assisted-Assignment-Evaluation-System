@@ -1,10 +1,11 @@
 # Development Plan
 
 **Project:** AI-Assisted Rubric-Based Assignment Evaluation System  
-**Plan version:** v11
+**Plan version:** v12
 
-**Position:** S01–S04 implemented; S05 implementation, automated tests and
-local browser smoke test complete on `s05-ai-evaluation`; human review pending
+**Position:** S01–S04 implemented; S05 implementation and local smoke test
+complete on `s05-ai-evaluation`; S06 implementation, automated tests and
+local browser check complete on `s06-teacher-review`; human review pending
 
 This is the living development plan. Statuses describe actual progress; a
 slice is not complete until implementation, verification and human review
@@ -80,10 +81,10 @@ reveals necessary changes.
 |---|---|---|---|
 | S01 | Registration and Login | Users can register, log in, access role-appropriate pages and log out. | Implementation complete; human review pending |
 | S02 | Classroom Management | Teachers manage classrooms and students join through classroom codes. | Implementation complete; database verification and human review pending |
-| S03 | Assignment and Rubric Management | Teachers create assignments, define rubrics and manage assignment details. | verified locally;Implementation complete; merged to main |
+| S03 | Assignment and Rubric Management | Teachers create assignments, define rubrics and manage assignment details. | Implementation complete; verified locally; merged to main |
 | S04 | Submission Management | Students submit and resubmit supported documents; teachers view and download submissions. | Implementation merged to main; browser/human review pending |
-| S05 | AI Evaluation Pipeline | Selected submissions are extracted locally, evaluated against locked rubrics, and persisted for teacher review. | In Progress |
-| S06 | Teacher Review | Teachers inspect AI suggestions, explanations and edit marks. | Not Started |
+| S05 | AI Evaluation Pipeline | Selected submissions are extracted locally, evaluated against locked rubrics, and persisted for teacher review. | Implementation and local smoke test complete; human review pending |
+| S06 | Teacher Review | Teachers inspect AI suggestions, explanations and edit marks. | Implementation and automated tests complete; human review pending |
 | S07 | Final Results and Release | Teachers confirm results and students access released marks. | Not Started |
 | S08 | Integration and Final Quality | Complete integration, error handling, testing, documentation and deployment preparation. | Not Started |
 
@@ -366,18 +367,56 @@ confirmed by the group.
 
 ### S06 — Teacher Review
 
-- **Objective:** Enable teachers to inspect AI suggestions and explanations
-  and edit marks.
-- **Responsible member:** TBD — group confirmation needed.
-- **Acceptance criteria (initial):** Authorized teachers can view
-  criterion-level suggestions and edit marks; students cannot access AI
-  explanations or suggestions.
-- **Testing approach:** Service/API and UI tests for teacher permissions,
-  mark validation and student access restrictions.
-- **HITL/AFK decision:** TBD; decide and document before implementation.
-- **Current status:** Not Started.
+### S06 — Teacher Review
+
+- **Objective:** Enable teachers to inspect AI suggestions and explanations,
+  edit final marks and mark each submission's review as complete.
+- **Responsible member:** i253125 (requester); roster name to be confirmed
+  by the group.
+- **Acceptance criteria (refined):**
+  1. Only the teacher who owns the classroom can view the review roster, open
+     a review, save final marks or mark a review as reviewed. A foreign
+     teacher receives 404, a Student 403 and an unauthenticated request 401.
+  2. Save and complete requests require the trusted Origin and a valid CSRF
+     token.
+  3. Final marks are stored in `final_results` (one row per submission,
+     `reviewed` defaulting to FALSE) and `final_result_criteria`, separately
+     from the S05 AI tables. Review never writes to the AI tables.
+  4. Marks are exact decimal strings with at most two decimal places, between
+     0 and each criterion's maximum. Floats, exponents, signs and spaces are
+     rejected. The total returned is the database SUM, not a client or
+     JavaScript value.
+  5. Saving replaces the criterion marks and resets `reviewed` to FALSE.
+     Completing requires saved marks for every rubric criterion.
+  6. A review for a superseded (stale) submission is rejected with 409, and
+     the check runs inside the transaction. A changed rubric returns
+     409 `REVIEW_CRITERIA_CHANGED`.
+  7. Teachers see AI suggestions and explanations read-only for
+     `ready_for_review` submissions and can optionally copy them into the
+     form fields (nothing is saved until they click Save). Submissions in
+     `needs_attention` are graded manually with no AI fields.
+  8. The roster response is extended additively with `reviewed` per row and
+     `allSubmittedReviewed` (false when nothing is submitted; queued or
+     processing work does not count as reviewed).
+  9. Students never receive AI or final marks, review status or review
+     controls. Release of results to students belongs to S07.
+- **Out of scope:** Releasing results, student-visible marks or review status,
+  and CSV export.
+- **Testing approach:** PostgreSQL repository tests, API tests for
+  permissions, Origin/CSRF and validation, real concurrency tests (two
+  simultaneous saves; a save racing a resubmission), a frontend build check
+  and a manual browser check. See [testing-evidence.md](./testing-evidence.md).
+- **HITL/AFK decision:** HITL. Review marks are consequential academic
+  records, and locking, stale-submission handling and access control need
+  human review at each stage.
+- **Current status:** Implemented on `s06-teacher-review` in three stages
+  (A: migration, repository and service; B: routes, roster and API tests;
+  C: teacher review UI). Full backend suite 60 passed, 0 failed, 0 skipped
+  with migrations 001–006 applied; frontend build passes; local browser check
+  performed for manual grading. Human review and merge approval pending.
 - **Major dependencies:** S03, S05.
-- **Integration status:** Not Started.
+- **Integration status:** Separate `s06-teacher-review` branch; no merge is
+  authorized before review.
 
 ### S07 — Final Results and Release
 
@@ -419,6 +458,11 @@ confirmed by the group.
 - S05 implementation and automated verification are complete on
   `s05-ai-evaluation`, based on latest `main`; reviewer approval and merge
   remain pending.
+  - S06 implementation and automated verification are complete on
+  `s06-teacher-review` (backend commits `86736c8` and `83f3637`; UI commit
+  recorded in workflow-evidence.md); reviewer approval and merge remain
+  pending. Student-visible results are S07.
+
 - Classroom joining now accepts the equivalent local Vite origins
   `localhost:5173` and `127.0.0.1:5173`; the role and CSRF protections remain
   unchanged.
@@ -461,3 +505,5 @@ The completed S05 automated implementation baseline is recorded in
 [plan-v10.md](./plan-history/plan-v10.md). The subsequent Gemini model
 correction and local browser smoke-test status is recorded in
 [plan-v11.md](./plan-history/plan-v11.md).
+The S06 teacher review implementation status is recorded in
+[plan-v12.md](./plan-history/plan-v12.md).
