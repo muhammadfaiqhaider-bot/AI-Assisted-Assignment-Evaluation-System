@@ -571,10 +571,71 @@ function StudentAssignments({ classroomId, csrfToken }) {
               csrfToken={csrfToken}
               deadline={assignment.deadline}
             />
+            <StudentResultPanel
+              classroomId={classroomId}
+              assignmentId={assignment.id}
+            />
           </article>
         ))
       ) : (
         <p className="muted">No assignments have been created for this classroom.</p>
+      )}
+    </section>
+  );
+}
+
+function StudentResultPanel({ classroomId, assignmentId }) {
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    api.getMyAssignmentResult(classroomId, assignmentId)
+      .then((value) => {
+        if (active) {
+          setResult(value);
+          setError('');
+        }
+      })
+      .catch((loadError) => {
+        if (active) {
+          setError(loadError.message);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [classroomId, assignmentId]);
+
+  return (
+    <section className="submission-panel" aria-label="Final result">
+      <h5>Final result</h5>
+      {error ? (
+        <p className="form-error" role="alert">{error}</p>
+      ) : !result ? (
+        <p className="muted">Loading final result...</p>
+      ) : !result.released ? (
+        <p className="muted">Final results have not been released.</p>
+      ) : result.result.submissionStatus === 'no_submission' ? (
+        <p className="muted" role="status">
+          No submission was received. Final mark: {result.result.totalFinalMarks}
+          {' / '}{result.result.totalMaxMarks}.
+        </p>
+      ) : (
+        <>
+          <p className="review-total">
+            Final mark: <strong>{result.result.totalFinalMarks}</strong>
+            {' / '}{result.result.totalMaxMarks}
+          </p>
+          <ul className="rubric-list">
+            {result.result.criteria.map((criterion) => (
+              <li key={criterion.rubricCriterionId}>
+                <strong>{criterion.name}</strong>
+                <span> — {criterion.finalMark} / {criterion.maxMark}</span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );

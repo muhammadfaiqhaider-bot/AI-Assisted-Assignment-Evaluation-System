@@ -26,10 +26,12 @@
 - `plan-history/plan-v01.md` — initial pre-S01 plan snapshot; retain it as a
   historical record and create a new versioned snapshot for meaningful plan
   changes.
-- `workflow-evidence.md` — AI-native workflow records through S05, including
-  iterations, model correction, reviewer status and branch evidence.
-- `testing-evidence.md` — executed test evidence through S05, including the
-  automated suite and the user-reported local browser smoke test.
+- `plan-history/plan-v13.md` — S07 release implementation and verification
+  snapshot; keep earlier plan versions unchanged.
+- `workflow-evidence.md` — AI-native workflow records through S07, including
+  implementation iterations, decisions, reviewer status and branch evidence.
+- `testing-evidence.md` — executed test evidence through S07, including
+  PostgreSQL integration results and limitations.
 
 ## Local workspace setup
 
@@ -41,9 +43,10 @@ applying migrations and starting
 the frontend/backend together. Do not commit `backend/.env` or other local
 secrets.
 
-S05 and S06 implementation and automated verification are complete on the
-separate `s05-ai-evaluation` and `s06-teacher-review` branches. S06 adds
-teacher review of AI suggestions, final marks and a reviewed state; student
-release of results is S07. Human review and merge approval remain pending.
-Refer to `plan.md`, `workflow-evidence.md` and `testing-evidence.md` for
-acceptance criteria, review state and actual evidence.
+S05 and S06 are implemented and S07 implementation and automated
+verification are complete on `s07-Final-Results-and-Release`. S07 adds
+teacher-controlled assignment result release and student-only final result
+visibility. The S07 implementation is not merged; human review and merge
+approval remain pending. Refer to `plan.md`, `workflow-evidence.md` and
+`testing-evidence.md` for acceptance criteria, review state and actual
+evidence.

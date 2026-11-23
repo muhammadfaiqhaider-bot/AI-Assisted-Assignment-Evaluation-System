@@ -9,13 +9,17 @@ const evaluationControllerFactory = require('../src/controllers/evaluationContro
 const assignmentRepository = require('../src/repositories/assignmentRepository');
 const classroomRepository = require('../src/repositories/classroomRepository');
 const database = require('../src/config/database');
+const resultsControllerFactory = require('../src/controllers/resultsController');
 const evaluationRepository = require('../src/repositories/evaluationRepository');
+const resultsRepository = require('../src/repositories/resultsRepository');
 const submissionRepository = require('../src/repositories/submissionRepository');
 const userRepository = require('../src/repositories/userRepository');
 const createAssignmentRouter = require('../src/routes/assignmentRoutes');
 const createEvaluationRouter = require('../src/routes/evaluationRoutes');
+const createResultsRouter = require('../src/routes/resultsRoutes');
 const { createAssignmentService } = require('../src/services/assignmentService');
 const { createEvaluationService } = require('../src/services/evaluationService');
+const { createResultsService } = require('../src/services/resultsService');
 const errorHandler = require('../src/middleware/errorHandler');
 const { createPdf } = require('../test-support/s05Fixtures');
 
@@ -28,6 +32,7 @@ const MIGRATIONS = [
   '004_create_s04_submissions.sql',
   '005_create_s05_evaluations.sql',
   '006_create_s06_final_results.sql',
+  '007_create_s07_result_releases.sql',
 ];
 
 function createApplication(ids) {
@@ -68,6 +73,19 @@ function createApplication(ids) {
     '/api/classrooms',
     createEvaluationRouter(
       evaluationControllerFactory(evaluationService),
+      userRepository,
+      [TRUSTED_ORIGIN, 'http://127.0.0.1:5173'],
+    ),
+  );
+  const resultsService = createResultsService(
+    resultsRepository,
+    assignmentRepository,
+    classroomRepository,
+  );
+  app.use(
+    '/api/classrooms',
+    createResultsRouter(
+      resultsControllerFactory(resultsService),
       userRepository,
       [TRUSTED_ORIGIN, 'http://127.0.0.1:5173'],
     ),
@@ -681,4 +699,188 @@ test('a save racing a resubmission cannot complete a stale review', {
   const roster = await request(baseUrl, `${apiPath}/evaluations`);
   assert.equal(roster.response.status, 200);
   assert.equal(roster.body.students[0].submissionId, resubmissionId);
+});
+
+test('S07 releases complete results once and exposes only final marks to students', {
+  skip: !process.env.DATABASE_URL,
+}, async (t) => {
+  const fixture = await createFixture(t, 3);
+  const {
+    apiPath,
+    baseUrl,
+    createReadyEvaluation,
+    createSubmission,
+    ids,
+    setAttention,
+  } = fixture;
+  const statusPath = `${apiPath}/results`;
+  const releasePath = `${statusPath}/release`;
+  const studentResultPath = `${statusPath}/me`;
+  const noSubmissionStatus = await request(baseUrl, statusPath);
+  assert.equal(noSubmissionStatus.body.noSubmissions, true);
+  const noSubmissionRelease = await request(baseUrl, releasePath, { method: 'POST' });
+  assert.equal(noSubmissionRelease.response.status, 409);
+  assert.equal(noSubmissionRelease.body.error.code, 'NO_SUBMISSIONS');
+
+  const firstSubmissionId = await createSubmission(ids.studentIds[0], 'S07 final result');
+  const manualSubmissionId = await createSubmission(ids.studentIds[1], 'S07 manual result');
+  await database.query(
+    `UPDATE submissions
+     SET submitted_at = NOW() - INTERVAL '2 minutes'
+     WHERE id IN ($1, $2)`,
+    [firstSubmissionId, manualSubmissionId],
+  );
+  await createReadyEvaluation(firstSubmissionId);
+  await setAttention(manualSubmissionId);
+  await database.query(
+    'DELETE FROM classroom_memberships WHERE classroom_id = $1 AND student_id = $2',
+    [ids.classroomId, ids.studentIds[1]],
+  );
+
+  const emptyStatus = await request(baseUrl, statusPath);
+  assert.equal(emptyStatus.response.status, 200);
+  assert.equal(emptyStatus.body.noSubmissions, false);
+  assert.equal(emptyStatus.body.deadlinePassed, false);
+  const beforeDeadline = await request(baseUrl, releasePath, { method: 'POST' });
+  assert.equal(beforeDeadline.response.status, 409);
+  assert.equal(beforeDeadline.body.error.code, 'DEADLINE_NOT_PASSED');
+
+  const hiddenResult = await request(baseUrl, studentResultPath, { session: 'student-0' });
+  assert.equal(hiddenResult.response.status, 200);
+  assert.deepEqual(hiddenResult.body, { released: false });
+  await database.query(
+    `UPDATE assignments SET deadline = NOW() - INTERVAL '1 minute' WHERE id = $1`,
+    [ids.assignmentId],
+  );
+  await database.query(
+    'UPDATE assignments SET rubric_locked_at = NULL WHERE id = $1',
+    [ids.assignmentId],
+  );
+  const unlockedRubric = await request(baseUrl, releasePath, { method: 'POST' });
+  assert.equal(unlockedRubric.response.status, 409);
+  assert.equal(unlockedRubric.body.error.code, 'RUBRIC_NOT_LOCKED');
+  await database.query(
+    'UPDATE assignments SET rubric_locked_at = NOW() WHERE id = $1',
+    [ids.assignmentId],
+  );
+  const incomplete = await request(baseUrl, releasePath, { method: 'POST' });
+  assert.equal(incomplete.response.status, 409);
+  assert.equal(incomplete.body.error.code, 'REVIEWS_INCOMPLETE');
+  const roster = await request(baseUrl, `${apiPath}/evaluations`);
+  assert.equal(roster.response.status, 200);
+  assert.ok(
+    roster.body.students.some((student) => student.submissionId === manualSubmissionId),
+    'submitted students remain reviewable if their classroom membership was removed',
+  );
+
+  const firstReviewPath = `${apiPath}/evaluations/${firstSubmissionId}/review`;
+  const manualReviewPath = `${apiPath}/evaluations/${manualSubmissionId}/review`;
+  const firstSave = await request(baseUrl, firstReviewPath, {
+    method: 'PATCH',
+    body: { criteria: marksFor(ids.rubric, '4.50', '3') },
+  });
+  assert.equal(firstSave.response.status, 200);
+  await request(baseUrl, `${firstReviewPath}/complete`, { method: 'POST' });
+  const partial = await request(baseUrl, releasePath, { method: 'POST' });
+  assert.equal(partial.response.status, 409);
+  assert.equal(partial.body.error.code, 'REVIEWS_INCOMPLETE');
+  const preReleaseEdit = await request(baseUrl, firstReviewPath, {
+    method: 'PATCH',
+    body: { criteria: marksFor(ids.rubric, '4.25', '3') },
+  });
+  assert.equal(preReleaseEdit.response.status, 200);
+  const editBlockedRelease = await request(baseUrl, releasePath, { method: 'POST' });
+  assert.equal(editBlockedRelease.response.status, 409);
+  assert.equal(editBlockedRelease.body.error.code, 'REVIEWS_INCOMPLETE');
+  const firstReviewCompleteAgain = await request(
+    baseUrl,
+    `${firstReviewPath}/complete`,
+    { method: 'POST' },
+  );
+  assert.equal(firstReviewCompleteAgain.response.status, 200);
+
+  const manualSave = await request(baseUrl, manualReviewPath, {
+    method: 'PATCH',
+    body: { criteria: marksFor(ids.rubric, '5', '2.75') },
+  });
+  assert.equal(manualSave.response.status, 200);
+  const manualComplete = await request(baseUrl, `${manualReviewPath}/complete`, { method: 'POST' });
+  assert.equal(manualComplete.response.status, 200);
+
+  const readyStatus = await request(baseUrl, statusPath);
+  assert.equal(readyStatus.body.allSubmittedReviewed, true);
+  assert.equal(readyStatus.body.submittedCount, 2);
+  assert.equal(readyStatus.body.reviewedCount, 2);
+
+  const untrustedOrigin = await request(baseUrl, releasePath, {
+    method: 'POST',
+    origin: 'https://untrusted.example',
+  });
+  assert.equal(untrustedOrigin.response.status, 403);
+  const missingCsrf = await request(baseUrl, releasePath, {
+    method: 'POST',
+    csrf: null,
+  });
+  assert.equal(missingCsrf.response.status, 403);
+  const studentRelease = await request(baseUrl, releasePath, {
+    method: 'POST',
+    session: 'student-0',
+  });
+  assert.equal(studentRelease.response.status, 403);
+  const foreignStatus = await request(baseUrl, statusPath, {
+    session: 'foreign-teacher',
+  });
+  assert.equal(foreignStatus.response.status, 404);
+  const studentStatus = await request(baseUrl, statusPath, {
+    session: 'student-0',
+  });
+  assert.equal(studentStatus.response.status, 403);
+
+  const releases = await Promise.all([
+    request(baseUrl, releasePath, { method: 'POST' }),
+    request(baseUrl, releasePath, { method: 'POST' }),
+  ]);
+  assert.deepEqual(releases.map((result) => result.response.status), [200, 200]);
+  assert.ok(releases.every((result) => result.body.released));
+  const releaseCount = await database.query(
+    `SELECT COUNT(*)::INTEGER AS count
+     FROM assignment_result_releases
+     WHERE assignment_id = $1`,
+    [ids.assignmentId],
+  );
+  assert.equal(releaseCount.rows[0].count, 1);
+
+  const studentResults = await request(baseUrl, studentResultPath, { session: 'student-0' });
+  assert.equal(studentResults.response.status, 200);
+  assert.equal(studentResults.body.released, true);
+  assert.equal(studentResults.body.result.totalFinalMarks, '7.25');
+  assert.equal(studentResults.body.result.totalMaxMarks, '9.00');
+  assert.equal(studentResults.body.result.criteria.length, 2);
+  assert.doesNotMatch(
+    JSON.stringify(studentResults.body),
+    /suggestedMark|explanation|reviewed|errorCode/i,
+  );
+
+  const noSubmissionResult = await request(baseUrl, studentResultPath, { session: 'student-2' });
+  assert.equal(noSubmissionResult.response.status, 200);
+  assert.equal(noSubmissionResult.body.result.submissionStatus, 'no_submission');
+  assert.equal(noSubmissionResult.body.result.totalFinalMarks, '0.00');
+
+  const postReleaseEdit = await request(baseUrl, firstReviewPath, {
+    method: 'PATCH',
+    body: { criteria: marksFor(ids.rubric, '4.25', '2') },
+  });
+  assert.equal(postReleaseEdit.response.status, 200);
+  const updatedStudentResult = await request(baseUrl, studentResultPath, { session: 'student-0' });
+  assert.equal(updatedStudentResult.body.result.totalFinalMarks, '6.25');
+  const stillReleased = await request(baseUrl, statusPath);
+  assert.equal(stillReleased.body.released, true);
+  const repeatRelease = await request(baseUrl, releasePath, { method: 'POST' });
+  assert.equal(repeatRelease.response.status, 200);
+  assert.equal(repeatRelease.body.released, true);
+
+  const unauthenticated = await request(baseUrl, studentResultPath, { session: null });
+  assert.equal(unauthenticated.response.status, 401);
+  const teacherStudentResult = await request(baseUrl, studentResultPath);
+  assert.equal(teacherStudentResult.response.status, 403);
 });

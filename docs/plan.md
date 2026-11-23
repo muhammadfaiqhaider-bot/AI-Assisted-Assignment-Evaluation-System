@@ -1,11 +1,12 @@
 # Development Plan
 
 **Project:** AI-Assisted Rubric-Based Assignment Evaluation System  
-**Plan version:** v12
+**Plan version:** v13
 
 **Position:** S01–S04 implemented; S05 implementation and local smoke test
-complete on `s05-ai-evaluation`; S06 implementation, automated tests and
-local browser check complete on `s06-teacher-review`; human review pending
+complete; S06 implementation and verification merged to `main`; S07
+implementation and automated verification complete on
+`s07-Final-Results-and-Release`; human review is pending
 
 This is the living development plan. Statuses describe actual progress; a
 slice is not complete until implementation, verification and human review
@@ -409,29 +410,69 @@ confirmed by the group.
 - **HITL/AFK decision:** HITL. Review marks are consequential academic
   records, and locking, stale-submission handling and access control need
   human review at each stage.
-- **Current status:** Implemented on `s06-teacher-review` in three stages
+- **Current status:** Implemented and merged to `main` in three stages
   (A: migration, repository and service; B: routes, roster and API tests;
   C: teacher review UI). Full backend suite 60 passed, 0 failed, 0 skipped
   with migrations 001–006 applied; frontend build passes; local browser check
-  performed for manual grading. Human review and merge approval pending.
+  performed for manual grading. Teammate review remains a shared project
+  follow-up.
 - **Major dependencies:** S03, S05.
-- **Integration status:** Separate `s06-teacher-review` branch; no merge is
-  authorized before review.
+- **Integration status:** Merged to `main` via PR #2.
 
 ### S07 — Final Results and Release
 
-- **Objective:** Let teachers confirm final results and students view
-  released marks.
-- **Responsible member:** TBD — group confirmation needed.
-- **Acceptance criteria (initial):** Teachers can release results only
-  after applicable submitted work is resolved; students can view final
-  marks after release and cannot view them before release.
-- **Testing approach:** Integration and access-control tests for release
-  gating and student result visibility.
-- **HITL/AFK decision:** TBD; decide and document before implementation.
-- **Current status:** Not Started.
+- **Objective:** Let teachers make one final assignment-level confirmation
+  and let enrolled students view only their released final marks.
+- **Responsible member:** Requester-led implementation; formal group
+  attribution remains to be confirmed.
+- **Acceptance criteria (refined from PRD FR-10, FR-11 and FR-17–FR-19):**
+  1. Only the owning Teacher can inspect release readiness or release an
+     assignment's results. State-changing confirmation requires the trusted
+     Origin and session-associated CSRF token.
+  2. One durable release record is stored per assignment. The release
+     transaction locks the assignment, rejects pre-deadline or unlocked
+     rubrics, and rechecks every latest valid submission and its completed
+     teacher review before committing.
+  3. No-submission assignments are explicitly reported as `noSubmissions`;
+     they do not require or permit a release confirmation. Students without
+     submissions receive zero after an assignment's results are released.
+  4. Confirmation is idempotent. Before release, any saved mark edit clears
+     that submission's reviewed state in S06, so another final confirmation
+     remains blocked until all submitted students are reviewed again.
+  5. Students can retrieve only their own result while enrolled in the
+     classroom and only after release. Before release the response contains
+     no marks. After release it contains the final total and criterion marks,
+     never AI suggestions, explanations or teacher review state.
+  6. Post-release teacher mark edits replace the current final marks without
+     grade history; subsequent student result reads show the changed marks
+     and the assignment remains released.
+  7. A student who submitted and then left/was removed remains in the
+     teacher review roster, so that submission cannot silently block release.
+- **API contract:** Teacher-only
+  `GET /api/classrooms/:classroomId/assignments/:assignmentId/results`
+  reports release state, no-submission state and review counts;
+  teacher-only `POST .../results/release` performs final confirmation;
+  Student-only `GET .../results/me` returns `{released:false}` before
+  release, or the student's final-result DTO after release. Writes require
+  trusted Origin and CSRF validation. Full response shapes are recorded in
+  `architecture.md`.
+- **Testing approach:** PostgreSQL-backed service/API tests for no
+  submissions, deadline and reviewed-state gates, class/role access,
+  Origin/CSRF, one-time concurrent release, no-submission zero, withheld
+  pre-release marks, student DTO privacy, removed-member review visibility
+  and post-release edits. Run full backend regression tests and frontend
+  production build. A browser check and NFR-02 performance test remain
+  separate follow-up evidence.
+- **HITL/AFK decision:** HITL.
+- **Reason for HITL:** Releasing academic results is consequential and
+  intentionally requires a teacher's explicit final confirmation.
+- **Current status:** Implementation complete on
+  `s07-Final-Results-and-Release`; migration 007 is applied locally, all 61
+  backend tests pass with PostgreSQL, and the frontend production build
+  passes. Human review and merge approval remain pending.
 - **Major dependencies:** S06.
-- **Integration status:** Not Started.
+- **Integration status:** Separate `s07-Final-Results-and-Release` branch;
+  no merge has been requested or made.
 
 ### S08 — Integration and Final Quality
 
@@ -458,10 +499,10 @@ confirmed by the group.
 - S05 implementation and automated verification are complete on
   `s05-ai-evaluation`, based on latest `main`; reviewer approval and merge
   remain pending.
-  - S06 implementation and automated verification are complete on
-  `s06-teacher-review` (backend commits `86736c8` and `83f3637`; UI commit
-  recorded in workflow-evidence.md); reviewer approval and merge remain
-  pending. Student-visible results are S07.
+- S06 implementation and automated verification are merged to `main`;
+  human review is pending as a shared project follow-up.
+- S07 implementation and automated verification are complete on
+  `s07-Final-Results-and-Release`; reviewer approval remains pending.
 
 - Classroom joining now accepts the equivalent local Vite origins
   `localhost:5173` and `127.0.0.1:5173`; the role and CSRF protections remain
@@ -506,4 +547,6 @@ The completed S05 automated implementation baseline is recorded in
 correction and local browser smoke-test status is recorded in
 [plan-v11.md](./plan-history/plan-v11.md).
 The S06 teacher review implementation status is recorded in
-[plan-v12.md](./plan-history/plan-v12.md).
+[plan-v12.md](./plan-history/plan-v12.md). The S07 release implementation
+and verification status is recorded in
+[plan-v13.md](./plan-history/plan-v13.md).

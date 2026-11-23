@@ -363,6 +363,71 @@ is pending; the slice is not accepted or integrated.
 - **Final slice status:** Implementation, automated verification and the
   requester-reported local status smoke test are complete; teammate review
   and merge approval remain pending.
+
+## S07 — Final Results and Release
+
+- **Date:** 2026-11-23.
+- **Requirements and project context loaded:** [PRD.md](./PRD.md) FR-10,
+  FR-11 and FR-17–FR-19; [plan.md](./plan.md); [architecture.md](./architecture.md);
+  [ADRs.md](./ADRs.md); [AGENTS.md](./AGENTS.md); merged S06 migration,
+  review repository/service/routes and tests; teacher review UI; student
+  assignment page; authentication, classroom-membership and CSRF patterns.
+- **Initial verification before S07:** S06 review and API tests passed with
+  PostgreSQL (9 passed, 0 failed, 0 skipped); migration 006 applied; S06
+  frontend production build passed.
+- **Implementation plan before coding:** Keep S06 final marks separate from
+  S05 AI suggestions. Add one assignment-level durable release record and
+  transactional release checks for deadline, rubric lock and every latest
+  valid submission's completed review. Expose status/release to the owning
+  teacher and final marks only to the enrolled student after release. Show
+  the release control in the existing teacher review panel and student
+  results on the assignment card. Verify with PostgreSQL-backed API tests,
+  full backend regressions and a production frontend build.
+- **AI workflow mode:** HITL.
+- **Reason for choosing the mode:** Final publication of academic marks is
+  consequential. The confirmation must be explicit, assignment-wide and
+  protected by server-side ownership, review-completion and CSRF checks.
+- **AI tool used:** AI assistant using Copilot SDK in VS Code; no Gemini or
+  other external AI provider was used for S07.
+- **Implementation iterations and decisions:**
+  1. Added migration 007 for the single assignment-level release marker,
+     isolated result repository/service/routes, teacher release controls
+     and an enrolled-student-only result panel. Kept final-result rows and
+     AI evaluation rows separate.
+  2. First PostgreSQL API run exposed a stale `cm` alias after expanding the
+     review roster to include submitted students who had left the classroom.
+     Corrected the lateral query to use the roster CTE alias.
+  3. The same run showed the no-submission state was being checked after the
+     deadline gate. Reordered checks so an empty assignment remains the
+     distinct no-confirmation state required by FR-11.
+  4. Added database-backed deadline/rubric-lock checks, and concurrency
+     verification that simultaneous confirmation requests persist only one
+     release record. Student result tests confirm pre-release withholding,
+     no AI metadata, zero for missing work and visibility of post-release edits
+     on subsequent result reads.
+- **AI output accepted, revised or rejected:** No generated grading output
+  was used in S07. The two initial SQL/test issues above were corrected
+  before accepting the final PostgreSQL run. No S06 final mark values were
+  altered except synthetic fixtures created and cleaned by the tests.
+- **Human review decision:** Pending; no teammate acceptance or merge
+  approval has occurred.
+- **Tests performed:** See [testing-evidence.md](./testing-evidence.md),
+  S07. Migrations 001–007 applied; focused S06/S07 suite passed (10 tests),
+  full backend suite passed (61 tests, 0 skipped), and frontend production
+  build passed.
+- **Known limitations:** Interactive browser testing of S07 UI and NFR-02
+  performance testing were not run. CSV export (PRD FR-21) is outside the
+  current S07 plan scope and remains to be scoped. Post-release edits update
+  the current result for subsequent student reads; grade history is not
+  retained, as required.
+- **Plan version used:** v13; prior snapshots, including v12, remain
+  unchanged.
+- **Integration and Git reference:** Branch
+  `s07-Final-Results-and-Release`, based on merged S06 commit `150109b`.
+  No S07 commit, push, pull request or merge was made during this task.
+- **Final slice status:** Implementation and automated verification are
+  complete on the separate branch; human review and merge approval remain
+  pending.
 ## S06 — Teacher Review
 
 - **Date:** 2026-11-22.

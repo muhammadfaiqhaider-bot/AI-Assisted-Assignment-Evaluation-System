@@ -204,6 +204,28 @@ export function completeReview(classroomId, assignmentId, submissionId, csrfToke
   );
 }
 
+export function getAssignmentResultsStatus(classroomId, assignmentId) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/results`,
+  );
+}
+
+export function releaseAssignmentResults(classroomId, assignmentId, csrfToken) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/results/release`,
+    {
+      method: 'POST',
+      csrfToken,
+    },
+  );
+}
+
+export function getMyAssignmentResult(classroomId, assignmentId) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/results/me`,
+  );
+}
+
 async function downloadFile(path, fallbackName) {
   const response = await fetch(path, { credentials: 'include' });
   if (!response.ok) {

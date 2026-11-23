@@ -302,6 +302,8 @@ normalization should be finalized during database implementation.
                                       record
 
   FinalResultCriteria                 Teacher's final marks per criterion
+
+  AssignmentResultReleases            Assignment-level final confirmation
   -----------------------------------------------------------------------
 
 Key relationships and integrity rules: - One teacher owns many
@@ -316,6 +318,12 @@ keys, unique constraints, NOT NULL constraints and CHECK constraints
 alongside backend validation. - Academic records must not be
 cascade-deleted merely because a student leaves or is removed from a
 classroom.
+
+An assignment result release is a single durable row per assignment.
+Release is performed in a transaction after the deadline and only after
+every latest valid submission has a complete, reviewed final result. An
+assignment with no submissions is represented as a separate no-submissions
+state and is not released.
 
 ## 9. Submission version consistency
 
@@ -446,8 +454,27 @@ Example success response:
 ```
 
 Rows without an eligible submission use `no_submission`; failures use
-`needs_attention`. Students cannot access this endpoint. Criterion
-suggestions remain for S06.
+`needs_attention`. Submitted students remain in the teacher roster even if
+their classroom membership was removed after submission. Students cannot
+access this endpoint. Criterion suggestions remain private to S06.
+
+### Implemented S06 teacher review and S07 final-result endpoints
+
+| Method | Endpoint | Access and purpose |
+|---|---|---|
+| `GET` | `/api/classrooms/:classroomId/assignments/:assignmentId/evaluations/:submissionId/review` | Owning Teacher reads the current rubric, AI suggestions where available and saved teacher marks. |
+| `PATCH` | `/api/classrooms/:classroomId/assignments/:assignmentId/evaluations/:submissionId/review` | Owning Teacher saves exact criterion marks; requires trusted Origin and CSRF. |
+| `POST` | `/api/classrooms/:classroomId/assignments/:assignmentId/evaluations/:submissionId/review/complete` | Owning Teacher marks saved review complete; requires trusted Origin and CSRF. |
+| `GET` | `/api/classrooms/:classroomId/assignments/:assignmentId/results` | Owning Teacher reads release state, no-submission state and review counts; contains no marks. |
+| `POST` | `/api/classrooms/:classroomId/assignments/:assignmentId/results/release` | Owning Teacher explicitly releases all final results after the deadline and all submitted students are reviewed; requires trusted Origin and CSRF. |
+| `GET` | `/api/classrooms/:classroomId/assignments/:assignmentId/results/me` | Enrolled Student reads only their own final result after release; before release returns `{ "released": false }` with no marks. |
+
+The released student DTO includes the final total, maximum total and
+criterion-level final marks. It excludes AI suggestions, AI explanations
+and teacher review state. Students without a valid submission receive a
+zero after release. Post-release teacher edits replace the current result
+and are visible immediately; no grade history is stored. Assignments with
+no eligible submissions do not require a release confirmation.
 
 ### Implemented S02 classroom endpoints
 

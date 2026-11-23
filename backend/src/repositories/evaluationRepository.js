@@ -378,7 +378,19 @@ async function fail(job, { code, message, retryable, maxAttempts, retryDelayMs }
 
 async function listAssignmentStatuses(classroomId, assignmentId) {
   const result = await database.query(
-    `SELECT u.id AS "studentId",
+    `WITH roster_students AS (
+       SELECT cm.student_id
+       FROM classroom_memberships cm
+       WHERE cm.classroom_id = $1
+       UNION
+       SELECT s.student_id
+       FROM submissions s
+       JOIN assignments a ON a.id = s.assignment_id
+       WHERE s.assignment_id = $2
+         AND s.status = 'accepted'
+         AND s.submitted_at <= a.deadline
+     )
+     SELECT u.id AS "studentId",
             u.email,
             s.id AS "submissionId",
             CASE
@@ -397,14 +409,14 @@ async function listAssignmentStatuses(classroomId, assignmentId) {
               ELSE j.last_error_message
             END AS "errorMessage",
             j.completed_at AS "completedAt"
-     FROM classroom_memberships cm
-     JOIN users u ON u.id = cm.student_id
+     FROM roster_students roster
+     JOIN users u ON u.id = roster.student_id
      LEFT JOIN LATERAL (
        SELECT candidate.id, candidate.status, candidate.submitted_at
        FROM submissions candidate
        JOIN assignments a ON a.id = candidate.assignment_id
        WHERE candidate.assignment_id = $2
-         AND candidate.student_id = cm.student_id
+         AND candidate.student_id = roster.student_id
          AND candidate.status = 'accepted'
          AND candidate.submitted_at <= a.deadline
        ORDER BY candidate.submitted_at DESC, candidate.id DESC
@@ -412,7 +424,6 @@ async function listAssignmentStatuses(classroomId, assignmentId) {
      ) s ON TRUE
      LEFT JOIN evaluation_jobs j ON j.submission_id = s.id
      LEFT JOIN final_results fr ON fr.submission_id = s.id
-     WHERE cm.classroom_id = $1
      ORDER BY u.email, u.id`,
     [classroomId, assignmentId],
   );

@@ -1166,3 +1166,99 @@ PostgreSQL-backed tests ran against the local database with migrations
   S07.
 - No teammate review or merge approval is recorded. Keep the slice on
   `s06-teacher-review` pending review.
+
+## S07 — Final Results and Release
+
+### S07 test run record
+
+- **Run date:** 2026-11-23.
+- **Branch:** `s07-Final-Results-and-Release`, based on merged S06 at
+  `150109b`.
+- **Migration command:** `npm run migrate` — migrations 001–007 applied
+  successfully, including `007_create_s07_result_releases.sql`.
+- **Focused S06/S07 command:** From `backend`, run
+  `node --env-file=.env --test --test-concurrency=1 test/s06Review.test.js test/s06ReviewApi.test.js`
+  — 10 passed, 0 failed, 0 skipped after the final S07 assertions.
+- **Full backend command:** From `backend`, run
+  `node --env-file=.env --test --test-concurrency=1` — 61 passed, 0 failed,
+  0 skipped. The full run includes PostgreSQL integration tests for S01–S07.
+- **Frontend build:** `npm run build:frontend` passed; Vite transformed 49
+  modules and produced the production bundle.
+- **Database precondition:** Local PostgreSQL configured through the local
+  `.env`; migrations 001–007 applied. Credentials and student content are
+  intentionally not recorded.
+
+### S07 automated test cases
+
+The S07 release scenario is an additional PostgreSQL-backed API test in
+`backend/test/s06ReviewApi.test.js`. It uses generated test users, an
+assignment/rubric, synthetic submissions, mocked evaluation rows and
+disposable local database records.
+
+- **S07-T01 — No-submission assignment**
+  - **Requirement:** No submissions is a distinct state and requires no
+    result-confirmation action.
+  - **Expected:** Teacher status reports `noSubmissions`; release is rejected
+    with `NO_SUBMISSIONS`.
+  - **Actual:** Pass.
+- **S07-T02 — Deadline and locked rubric gates**
+  - **Requirement:** Do not release before the assignment deadline or with
+    an unlocked rubric.
+  - **Expected:** Release returns `DEADLINE_NOT_PASSED` or
+    `RUBRIC_NOT_LOCKED` as applicable.
+  - **Actual:** Pass; both rejection cases were exercised in PostgreSQL.
+- **S07-T03 — All-submitted-students review gate**
+  - **Requirement:** Every latest eligible submission must have complete
+    saved final marks and be marked reviewed before release; a manually
+    graded `needs_attention` submission can be resolved.
+  - **Expected:** Incomplete reviews block release; completion of all
+    submitted students enables it, while a student with no submission does
+    not block it.
+  - **Actual:** Pass.
+- **S07-T04 — Removed-member submission remains reviewable**
+  - **Requirement:** Removing membership must not silently omit an existing
+    submitted record from the teacher's review roster or release gate.
+  - **Expected:** A student with an eligible submission remains in the
+    teacher roster after membership removal.
+  - **Actual:** Pass.
+- **S07-T05 — Authorization and CSRF**
+  - **Requirement:** Teacher release/readiness is owner-only; students cannot
+    access teacher release operations; release POST requires trusted Origin
+    and CSRF; student result access requires a student session.
+  - **Expected:** Foreign teacher gets 404, Student gets 403, unauthenticated
+    student request gets 401, and invalid Origin/missing CSRF are rejected.
+  - **Actual:** Pass.
+- **S07-T06 — Atomic and idempotent release**
+  - **Requirement:** Concurrent/repeated confirmation creates a single
+    durable assignment release.
+  - **Expected:** Both concurrent valid requests return the released state,
+    backed by exactly one release row.
+  - **Actual:** Pass (PostgreSQL).
+- **S07-T07 — Student visibility and no-submission zero**
+  - **Requirement:** Do not return marks before release; after release show
+    only the requesting student's final marks and criterion breakdown;
+    students with no submission receive zero.
+  - **Expected:** Before release response is `{ "released": false }`; after
+    release only final marks are returned, never AI suggestions,
+    explanations, review state or error metadata; missing work is
+    `0.00 / assignment maximum`.
+  - **Actual:** Pass. The test asserts the response contains no
+    `suggestedMark`, `explanation`, `reviewed` or `errorCode` fields.
+- **S07-T08 — Post-release mark update**
+  - **Requirement:** Teacher edits replace the current final mark without
+    grade history and subsequent student result reads show the updated value
+    while release remains active.
+  - **Expected:** A saved post-release edit changes the student's returned
+    final total; the assignment stays released.
+  - **Actual:** Pass (PostgreSQL).
+
+### S07 limitations and review status
+
+- The frontend production build passed, but no interactive browser test of
+  the S07 teacher release button or student result panel has been performed.
+- No CSV export was added; the S07 plan scope is result confirmation and
+  student result visibility. PRD FR-21 export remains a separately scoped
+  follow-up.
+- NFR-02 performance testing (30 submissions within 30 minutes) was not run.
+- No teammate human review or merge approval is recorded. Keep the S07 work
+  on `s07-Final-Results-and-Release` pending review.

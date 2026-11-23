@@ -24,6 +24,10 @@ const evaluationControllerFactory = require('./controllers/evaluationController'
 const createEvaluationRouter = require('./routes/evaluationRoutes');
 const { createEvaluationService } = require('./services/evaluationService');
 const { getTrustedOrigins } = require('./middleware/requestSecurity');
+const resultsRepository = require('./repositories/resultsRepository');
+const resultsControllerFactory = require('./controllers/resultsController');
+const createResultsRouter = require('./routes/resultsRoutes');
+const { createResultsService } = require('./services/resultsService');
 
 function getFrontendOrigin() {
   const configuredOrigin = process.env.FRONTEND_ORIGIN;
@@ -94,6 +98,16 @@ const evaluationController = evaluationControllerFactory(evaluationService);
 app.use(
   '/api/classrooms',
   createEvaluationRouter(evaluationController, userRepository, trustedOrigins),
+);
+const resultsService = createResultsService(
+  resultsRepository,
+  assignmentRepository,
+  classroomRepository,
+);
+const resultsController = resultsControllerFactory(resultsService);
+app.use(
+  '/api/classrooms',
+  createResultsRouter(resultsController, userRepository, trustedOrigins),
 );
 
 app.use((req, res, next) => {

@@ -60,8 +60,12 @@ export default function TeacherReview({
   rubric,
 }) {
   const [roster, setRoster] = useState(null);
+  const [releaseStatus, setReleaseStatus] = useState(null);
   const [isLoadingRoster, setIsLoadingRoster] = useState(true);
   const [rosterError, setRosterError] = useState('');
+  const [releaseError, setReleaseError] = useState('');
+  const [releaseMessage, setReleaseMessage] = useState('');
+  const [isReleasing, setIsReleasing] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [review, setReview] = useState(null);
   const [markInputs, setMarkInputs] = useState({});
@@ -74,9 +78,14 @@ export default function TeacherReview({
 
   async function refreshRoster() {
     try {
-      const result = await api.listAssignmentStatuses(classroomId, assignmentId);
-      setRoster(result);
+      const [rosterResult, resultsStatus] = await Promise.all([
+        api.listAssignmentStatuses(classroomId, assignmentId),
+        api.getAssignmentResultsStatus(classroomId, assignmentId),
+      ]);
+      setRoster(rosterResult);
+      setReleaseStatus(resultsStatus);
       setRosterError('');
+      setReleaseError('');
     } catch (error) {
       setRosterError(error.message);
     } finally {
@@ -104,11 +113,47 @@ export default function TeacherReview({
           setIsLoadingRoster(false);
         }
       });
+    api.getAssignmentResultsStatus(classroomId, assignmentId)
+      .then((result) => {
+        if (active) {
+          setReleaseStatus(result);
+          setReleaseError('');
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          setReleaseError(error.message);
+        }
+      });
     return () => {
       active = false;
       loadSequence.current += 1;
     };
   }, [classroomId, assignmentId]);
+
+  async function releaseResults() {
+    setReleaseError('');
+    setReleaseMessage('');
+    if (!window.confirm('Release final results to students? They will be able to see their marks.')) {
+      return;
+    }
+
+    setIsReleasing(true);
+    try {
+      const result = await api.releaseAssignmentResults(
+        classroomId,
+        assignmentId,
+        csrfToken,
+      );
+      setReleaseStatus(result);
+      setReleaseMessage('Final results have been released to students.');
+      await refreshRoster();
+    } catch (error) {
+      setReleaseError(error.message);
+    } finally {
+      setIsReleasing(false);
+    }
+  }
 
   async function selectStudent(student) {
     if (selectedStudent?.submissionId === student.submissionId) {
@@ -276,6 +321,46 @@ export default function TeacherReview({
   return (
     <section className="review-section" aria-label="Teacher review">
       <h5>Teacher review</h5>
+      <section className="results-release" aria-label="Final results release">
+        <h6>Final results</h6>
+        {releaseError && <p className="form-error" role="alert">{releaseError}</p>}
+        {releaseMessage && <p className="form-success" role="status">{releaseMessage}</p>}
+        {!releaseStatus ? (
+          <p className="muted">Loading release status...</p>
+        ) : releaseStatus.released ? (
+          <>
+            <p className="review-all-complete" role="status">
+              Results released{releaseStatus.releasedAt
+                ? ` on ${new Date(releaseStatus.releasedAt).toLocaleString()}`
+                : ''}.
+            </p>
+            <p className="muted">
+              Saved changes appear the next time students load or refresh their results.
+            </p>
+          </>
+        ) : releaseStatus.noSubmissions ? (
+          <p className="muted" role="status">
+            No submissions were received. No result confirmation is required.
+          </p>
+        ) : releaseStatus.allSubmittedReviewed
+          && releaseStatus.deadlinePassed
+          && releaseStatus.rubricLocked ? (
+            <button
+              className="button"
+              type="button"
+              onClick={releaseResults}
+              disabled={isReleasing}
+            >
+              {isReleasing ? 'Releasing...' : 'Confirm and release results'}
+            </button>
+          ) : (
+            <p className="review-all-pending" role="status">
+              {releaseStatus.reviewedCount} of {releaseStatus.submittedCount} submitted students reviewed.
+              {!releaseStatus.deadlinePassed && ' Results can be released after the deadline.'}
+              {!releaseStatus.rubricLocked && ' The rubric must be locked first.'}
+            </p>
+          )}
+      </section>
       {rosterError && (
         <p className="form-error" role="alert"><strong>Error:</strong> {rosterError}</p>
       )}

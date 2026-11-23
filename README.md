@@ -83,6 +83,16 @@ statuses, not marks. There is no S05 evaluation panel in the frontend;
 teacher review of suggested marks is part of S06. Jobs wait until the
 assignment deadline has passed before the worker processes them.
 
+S07 adds a teacher release control in the assignment's review panel after
+the deadline and after every submitted student's marks are reviewed. Students
+see only their own final marks in the assignment card after release. The
+corresponding API endpoints are
+`GET /api/classrooms/:classroomId/assignments/:assignmentId/results`,
+`POST /api/classrooms/:classroomId/assignments/:assignmentId/results/release`,
+and the student-only
+`GET /api/classrooms/:classroomId/assignments/:assignmentId/results/me`.
+The migration command applies S07 migration 007 as well.
+
 The VS Code **Tasks: Run Task** menu provides matching dependency,
 migration and development-server tasks. The server tasks can be run
 together with **Start application**.
@@ -91,6 +101,8 @@ together with **Start application**.
 
 - Run the focused S05 suite with
   `npm --prefix backend run test:evaluations:postgres`.
+- Run S06/S07 review and results integration tests from `backend` with
+  `node --env-file=.env --test --test-concurrency=1 test/s06Review.test.js test/s06ReviewApi.test.js`.
 - Run the S04 submission regression suite with
   `npm --prefix backend run test:submissions:postgres`.
 - Run the complete backend suite with `npm run test:backend` after the
