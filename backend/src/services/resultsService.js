@@ -10,6 +10,15 @@ function validateId(value, label) {
   return id;
 }
 
+// Spreadsheet applications execute cells that start with these characters.
+function csvCell(value) {
+  let text = value === null || value === undefined ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`;
+  }
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
 function createResultsService(repository, assignmentRepository, classroomRepository) {
   async function requireOwnedAssignment(user, rawClassroomId, rawAssignmentId) {
     if (!user || user.role !== 'Teacher') {
@@ -87,11 +96,48 @@ function createResultsService(repository, assignmentRepository, classroomReposit
     return result;
   }
 
+  // FR-21. Accounts store an email address and an account ID only, so the
+  // student name column carries the email address.
+  async function exportReleasedResults(user, rawClassroomId, rawAssignmentId) {
+    const ids = await requireOwnedAssignment(user, rawClassroomId, rawAssignmentId);
+    const data = await repository.getReleasedResultsForExport(ids.classroomId, ids.assignmentId);
+    if (!data) {
+      throw new HttpError(404, 'ASSIGNMENT_NOT_FOUND', 'Assignment was not found.');
+    }
+    if (!data.released) {
+      throw new HttpError(409, 'RESULTS_NOT_RELEASED', 'Results can be exported only after they have been released.');
+    }
+
+    const lines = [[
+      'Assignment title',
+      'Student name',
+      'Student ID',
+      'Final marks',
+      'Maximum marks',
+      'Submission status',
+    ]];
+    for (const student of data.students) {
+      lines.push([
+        data.assignmentTitle,
+        student.email,
+        student.studentId,
+        student.submitted ? (student.totalFinalMarks ?? '') : '0.00',
+        data.totalMaxMarks,
+        student.submitted ? 'Submitted' : 'Not submitted',
+      ]);
+    }
+    return {
+      filename: `assignment-${data.assignmentId}-results.csv`,
+      csv: `\uFEFF${lines.map((line) => line.map(csvCell).join(',')).join('\r\n')}\r\n`,
+    };
+  }
+
   return {
+    exportReleasedResults,
     getAssignmentStatus,
     getStudentResult,
     releaseAssignment,
   };
 }
 
-module.exports = { createResultsService };
+module.exports = { createResultsService, csvCell };

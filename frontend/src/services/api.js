@@ -6,6 +6,14 @@ export class ApiError extends Error {
   }
 }
 
+// FE-04: tell the application when the server no longer recognises the
+// session, so the user is returned to the sign-in page.
+function notifySessionExpired(path, status) {
+  if (status === 401 && !path.startsWith('/api/auth/')) {
+    window.dispatchEvent(new Event('auth:expired'));
+  }
+}
+
 async function request(path, { method = 'GET', body, csrfToken } = {}) {
   const headers = { Accept: 'application/json' };
 
@@ -40,6 +48,7 @@ async function request(path, { method = 'GET', body, csrfToken } = {}) {
   }
 
   if (!response.ok) {
+    notifySessionExpired(path, response.status);
     const message = payload && payload.error && payload.error.message
       ? payload.error.message
       : 'The request could not be completed.';
@@ -139,18 +148,22 @@ export async function uploadSubmission(classroomId, assignmentId, file, csrfToke
   const formData = new FormData();
   formData.append('file', file);
 
-  const response = await fetch(
-    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/submissions`,
-    {
-      method: 'POST',
-      headers: { 'X-CSRF-Token': csrfToken },
-      credentials: 'include',
-      body: formData,
-    },
-  );
+  const path = `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/submissions`;
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { 'X-CSRF-Token': csrfToken },
+    credentials: 'include',
+    body: formData,
+  });
   const text = await response.text();
-  const payload = text ? JSON.parse(text) : null;
+  let payload = null;
+  try {
+    payload = text ? JSON.parse(text) : null;
+  } catch {
+    payload = null;
+  }
   if (!response.ok) {
+    notifySessionExpired(path, response.status);
     throw new ApiError(
       payload?.error?.message || 'The submission could not be uploaded.',
       response.status,
@@ -229,6 +242,7 @@ export function getMyAssignmentResult(classroomId, assignmentId) {
 async function downloadFile(path, fallbackName) {
   const response = await fetch(path, { credentials: 'include' });
   if (!response.ok) {
+    notifySessionExpired(path, response.status);
     const text = await response.text();
     let payload = null;
     try {
@@ -242,8 +256,14 @@ async function downloadFile(path, fallbackName) {
 
   const blob = await response.blob();
   const disposition = response.headers.get('Content-Disposition') || '';
+  const encodedMatch = disposition.match(/filename\*=UTF-8''([^;]+)/i);
   const filenameMatch = disposition.match(/filename="([^"]+)"/);
-  const filename = filenameMatch ? filenameMatch[1] : fallbackName;
+  let filename = filenameMatch ? filenameMatch[1] : fallbackName;
+  if (encodedMatch) {
+    try {
+      filename = decodeURIComponent(encodedMatch[1]);
+    } catch {}
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -266,4 +286,47 @@ export function downloadSubmissionReceipt(classroomId, assignmentId, submissionI
     `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/submissions/${encodeURIComponent(submissionId)}/receipt`,
     `submission-${submissionId}-receipt.txt`,
   );
+}
+
+export function listMySubmissionVersions(classroomId, assignmentId) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/submissions/me/versions`,
+  );
+}
+
+export function retryEvaluation(classroomId, assignmentId, submissionId, csrfToken) {
+  return request(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/evaluations/${encodeURIComponent(submissionId)}/retry`,
+    { method: 'POST', csrfToken },
+  );
+}
+
+export function downloadResultsCsv(classroomId, assignmentId) {
+  return downloadFile(
+    `/api/classrooms/${encodeURIComponent(classroomId)}/assignments/${encodeURIComponent(assignmentId)}/results/export`,
+    `assignment-${assignmentId}-results.csv`,
+  );
+}
+
+export function listRubricTemplates() {
+  return request('/api/rubric-templates');
+}
+
+export function createRubricTemplate(template, csrfToken) {
+  return request('/api/rubric-templates', { method: 'POST', body: template, csrfToken });
+}
+
+export function updateRubricTemplate(templateId, template, csrfToken) {
+  return request(`/api/rubric-templates/${encodeURIComponent(templateId)}`, {
+    method: 'PATCH',
+    body: template,
+    csrfToken,
+  });
+}
+
+export function deleteRubricTemplate(templateId, csrfToken) {
+  return request(`/api/rubric-templates/${encodeURIComponent(templateId)}`, {
+    method: 'DELETE',
+    csrfToken,
+  });
 }

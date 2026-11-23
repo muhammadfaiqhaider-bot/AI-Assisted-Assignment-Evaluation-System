@@ -30,6 +30,16 @@ function createEvaluationController(service) {
       res.status(200).json({ review });
     },
 
+    retryEvaluation: async (req, res) => {
+      const job = await service.retryEvaluation(
+        req.authenticatedUser,
+        req.params.classroomId,
+        req.params.assignmentId,
+        req.params.submissionId,
+      );
+      res.status(200).json({ job });
+    },
+
     completeReview: async (req, res) => {
       const review = await service.completeReview(
         req.authenticatedUser,

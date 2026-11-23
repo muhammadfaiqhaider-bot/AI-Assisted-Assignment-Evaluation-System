@@ -186,7 +186,33 @@ function createEvaluationService(repository, assignmentRepository, classroomRepo
     return result.review;
   }
 
+  async function retryEvaluation(user, rawClassroomId, rawAssignmentId, rawSubmissionId) {
+    const ids = await requireOwnedAssignment(user, rawClassroomId, rawAssignmentId);
+    const submissionId = validateId(rawSubmissionId, 'Submission ID');
+    const result = await repository.retryEvaluation(ids.classroomId, ids.assignmentId, submissionId);
+    if (!result) {
+      throw new HttpError(404, 'SUBMISSION_NOT_FOUND', 'Submission was not found.');
+    }
+    if (result.type === 'SUBMISSION_SUPERSEDED') {
+      throw new HttpError(409, 'SUBMISSION_SUPERSEDED', 'This submission is stale or superseded.');
+    }
+    if (result.type === 'RESULTS_RELEASED') {
+      throw new HttpError(409, 'RESULTS_RELEASED', 'AI evaluation cannot be retried after results have been released.');
+    }
+    if (result.type === 'ALREADY_REVIEWED') {
+      throw new HttpError(409, 'ALREADY_REVIEWED', 'This submission is already marked as reviewed.');
+    }
+    if (result.type === 'RETRY_NOT_AVAILABLE') {
+      throw new HttpError(409, 'RETRY_NOT_AVAILABLE', 'Only evaluations that need attention can be retried.');
+    }
+    console.log(
+      `Evaluation job ${result.jobId} re-queued by teacher ${user.id} (previous error: ${result.previousErrorCode || 'none'}).`,
+    );
+    return { submissionId, status: 'queued' };
+  }
+
   return {
+    retryEvaluation,
     completeReview,
     getReview,
     listAssignmentStatuses,

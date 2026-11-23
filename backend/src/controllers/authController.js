@@ -39,7 +39,7 @@ function destroySession(req) {
   });
 }
 
-function createAuthController(authService, sessionCookieOptions) {
+function createAuthController(authService, sessionCookieOptions, loginLimiter) {
   return {
     register: async (req, res) => {
       const user = await authService.register(req.body);
@@ -47,7 +47,18 @@ function createAuthController(authService, sessionCookieOptions) {
     },
 
     login: async (req, res) => {
-      const user = await authService.authenticate(req.body);
+      let user;
+      try {
+        user = await authService.authenticate(req.body);
+      } catch (error) {
+        if (loginLimiter && error.statusCode === 401) {
+          loginLimiter.recordFailure(req);
+        }
+        throw error;
+      }
+      if (loginLimiter) {
+        loginLimiter.recordSuccess(req);
+      }
       await regenerateSession(req);
 
       const csrfToken = randomBytes(32).toString('hex');

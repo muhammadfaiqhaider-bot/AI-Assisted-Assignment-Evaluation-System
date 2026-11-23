@@ -31,6 +31,10 @@ export default function RegisterPage() {
       setError('Enter your email, password, and account role.');
       return;
     }
+    if (password.length < 8) {
+      setError('Password must contain at least 8 characters.');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -66,6 +70,7 @@ export default function RegisterPage() {
           id="register-password"
           type="password"
           autoComplete="new-password"
+          minLength={8}
           maxLength={1024}
           value={password}
           onChange={(event) => setPassword(event.target.value)}

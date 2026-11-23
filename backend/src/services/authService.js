@@ -3,6 +3,7 @@ const HttpError = require('../middleware/httpError');
 const userRepository = require('../repositories/userRepository');
 
 const VALID_ROLES = new Set(['Teacher', 'Student']);
+const MIN_PASSWORD_LENGTH = 8;
 const ARGON2_OPTIONS = {
   type: argon2.argon2id,
   memoryCost: 19456,
@@ -27,6 +28,14 @@ function validateCredentials(input, includeRole) {
     throw new HttpError(400, 'INVALID_INPUT', 'A valid email and password are required.');
   }
 
+  if (includeRole && password.length < MIN_PASSWORD_LENGTH) {
+    throw new HttpError(
+      400,
+      'WEAK_PASSWORD',
+      `Password must contain at least ${MIN_PASSWORD_LENGTH} characters.`,
+    );
+  }
+
   if (includeRole && !VALID_ROLES.has(input.role)) {
     throw new HttpError(400, 'INVALID_ROLE', 'Role must be Teacher or Student.');
   }
@@ -49,11 +58,26 @@ async function register(input) {
   }
 }
 
+let dummyHashPromise;
+function getDummyHash() {
+  if (!dummyHashPromise) {
+    dummyHashPromise = argon2.hash('placeholder-password-for-unknown-accounts', ARGON2_OPTIONS);
+  }
+  return dummyHashPromise;
+}
+
 async function authenticate(input) {
   const { email, password } = validateCredentials(input, false);
   const account = await userRepository.findByEmail(email);
 
-  if (!account || !(await argon2.verify(account.passwordHash, password))) {
+  // Unknown emails still perform one hash verification so that response time
+  // does not reveal whether an account exists.
+  const passwordMatches = await argon2.verify(
+    account ? account.passwordHash : await getDummyHash(),
+    password,
+  );
+
+  if (!account || !passwordMatches) {
     throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
   }
 
@@ -65,6 +89,7 @@ async function authenticate(input) {
 }
 
 module.exports = {
+  MIN_PASSWORD_LENGTH,
   authenticate,
   register,
   validateCredentials,

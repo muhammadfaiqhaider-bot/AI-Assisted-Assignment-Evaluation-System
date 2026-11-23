@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as api from '../services/api.js';
 
 const STATUS_LABELS = {
-  no_submission: 'Not started',
+  no_submission: 'Not submitted',
   queued: 'In progress',
   processing: 'In progress',
   ready_for_review: 'Ready for teacher review',
@@ -49,7 +49,12 @@ function getFinalMarkInputs(rubric, review) {
   ]));
 }
 
-function getStatusLabel(status) {
+// FR-14: evaluation only starts after the deadline, so a queued job before
+// then is "Not started".
+function getStatusLabel(status, deadlinePassed) {
+  if (status === 'queued' && !deadlinePassed) {
+    return 'Not started';
+  }
   return STATUS_LABELS[status] || 'Unknown status';
 }
 
@@ -59,6 +64,8 @@ export default function TeacherReview({
   csrfToken,
   rubric,
 }) {
+  const [isRetrying, setIsRetrying] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [roster, setRoster] = useState(null);
   const [releaseStatus, setReleaseStatus] = useState(null);
   const [isLoadingRoster, setIsLoadingRoster] = useState(true);
@@ -130,6 +137,53 @@ export default function TeacherReview({
       loadSequence.current += 1;
     };
   }, [classroomId, assignmentId]);
+
+  // FE-02: keep the roster current while evaluations are still running.
+  const hasWorkInProgress = (roster?.students || []).some((student) => (
+    ['queued', 'processing'].includes(student.status)
+  ));
+  useEffect(() => {
+    if (!hasWorkInProgress || !releaseStatus?.deadlinePassed) {
+      return undefined;
+    }
+    const timer = setInterval(() => { refreshRoster(); }, 15000);
+    return () => clearInterval(timer);
+  }, [hasWorkInProgress, releaseStatus?.deadlinePassed, classroomId, assignmentId]);
+
+  async function retryAiEvaluation() {
+    setReviewError('');
+    setActionMessage('');
+    setIsRetrying(true);
+    try {
+      await api.retryEvaluation(
+        classroomId,
+        assignmentId,
+        selectedStudent.submissionId,
+        csrfToken,
+      );
+      loadSequence.current += 1;
+      setSelectedStudent(null);
+      setReview(null);
+      setMarkInputs({});
+      await refreshRoster();
+    } catch (error) {
+      setReviewError(error.message);
+    } finally {
+      setIsRetrying(false);
+    }
+  }
+
+  async function exportCsv() {
+    setReleaseError('');
+    setIsExporting(true);
+    try {
+      await api.downloadResultsCsv(classroomId, assignmentId);
+    } catch (error) {
+      setReleaseError(error.message);
+    } finally {
+      setIsExporting(false);
+    }
+  }
 
   async function releaseResults() {
     setReleaseError('');
@@ -337,10 +391,21 @@ export default function TeacherReview({
             <p className="muted">
               Saved changes appear the next time students load or refresh their results.
             </p>
+            <button
+              className="button button-secondary"
+              type="button"
+              onClick={exportCsv}
+              disabled={isExporting}
+            >
+              {isExporting ? 'Preparing CSV...' : 'Export results (CSV)'}
+            </button>
           </>
         ) : releaseStatus.noSubmissions ? (
           <p className="muted" role="status">
             No submissions were received. No result confirmation is required.
+            {releaseStatus.deadlinePassed
+              ? ' Students now see a mark of zero for this assignment.'
+              : ' Students will see a mark of zero once the deadline passes.'}
           </p>
         ) : releaseStatus.allSubmittedReviewed
           && releaseStatus.deadlinePassed
@@ -377,6 +442,10 @@ export default function TeacherReview({
               : roster.allSubmittedReviewed
                 ? 'All submitted students reviewed.'
                 : 'Review pending for submitted students.'}
+            {' '}
+            <button className="text-button" type="button" onClick={refreshRoster}>
+              Refresh
+            </button>
           </p>
           <div className="review-table-wrap">
             <table className="review-roster-table">
@@ -402,7 +471,7 @@ export default function TeacherReview({
                       </td>
                       <td>
                         <span className={`review-status review-status-${student.status}`}>
-                          {getStatusLabel(student.status)}
+                          {getStatusLabel(student.status, releaseStatus?.deadlinePassed)}
                         </span>
                       </td>
                       <td>
@@ -449,6 +518,16 @@ export default function TeacherReview({
                     Manual grading mode. No AI suggestions are available for this evaluation.
                   </p>
                   {review.errorMessage && <p>{review.errorMessage}</p>}
+                  {!review.reviewed && !releaseStatus?.released && (
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      onClick={retryAiEvaluation}
+                      disabled={isRetrying || isSaving || isCompleting}
+                    >
+                      {isRetrying ? 'Queuing...' : 'Retry AI evaluation'}
+                    </button>
+                  )}
                 </div>
               )}
               {isReadyReview && (

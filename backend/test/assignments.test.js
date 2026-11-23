@@ -267,7 +267,7 @@ test('assignment API integration uses PostgreSQL and cleans its test rows', { sk
   const classroomRepository = require('../src/repositories/classroomRepository');
   const assignmentRepository = require('../src/repositories/assignmentRepository');
 
-  for (const name of ['001_create_s01_tables.sql', '002_create_s02_classrooms.sql', '003_create_s03_assignments.sql']) {
+  for (const name of fs.readdirSync(path.join(__dirname, '..', 'migrations')).sort()) {
     await database.query(fs.readFileSync(path.join(__dirname, '..', 'migrations', name), 'utf8'));
   }
 

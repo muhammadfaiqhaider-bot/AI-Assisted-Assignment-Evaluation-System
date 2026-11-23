@@ -168,6 +168,8 @@ function validateDocx(buffer) {
 
 const multerUpload = multer({
   storage: multer.memoryStorage(),
+  // Browsers send multipart filenames as UTF-8; the parser default is Latin-1.
+  defParamCharset: 'utf8',
   limits: {
     fileSize: MAX_FILE_SIZE,
     files: 1,
@@ -234,7 +236,7 @@ function validateUploadedFile(file) {
     typeof file.originalname !== 'string'
     || !file.originalname.trim()
     || file.originalname.length > 255
-    || /[\/\\\u0000-\u001f]/.test(file.originalname)
+    || /[\/\\\u0000-\u001f\u007f-\u009f]/.test(file.originalname)
   ) {
     throw new HttpError(
       400,

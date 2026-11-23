@@ -476,6 +476,38 @@ zero after release. Post-release teacher edits replace the current result
 and are visible immediately; no grade history is stored. Assignments with
 no eligible submissions do not require a release confirmation.
 
+### Implemented S08 endpoints and rules
+
+| Method | Endpoint | Access and purpose |
+|---|---|---|
+| `POST` | `/api/classrooms/:classroomId/assignments/:assignmentId/evaluations/:submissionId/retry` | Owning Teacher re-queues a `needs_attention` evaluation for the latest submission; refused once reviewed or released. Requires trusted Origin and CSRF. |
+| `GET` | `/api/classrooms/:classroomId/assignments/:assignmentId/submissions/me/versions` | Enrolled Student lists all of their own submitted versions. |
+| `GET` | `/api/classrooms/:classroomId/assignments/:assignmentId/results/export` | Owning Teacher downloads released results as CSV; 409 before release. |
+| `GET`, `POST` | `/api/rubric-templates` | Teacher lists or creates their own rubric templates. |
+| `PATCH`, `DELETE` | `/api/rubric-templates/:templateId` | Owning Teacher replaces or deletes a template. |
+
+Receipts (`.../submissions/:submissionId/receipt`) are available for every
+version, including superseded ones; file downloads remain limited to the
+latest eligible version. Rubric templates are stored in `rubric_templates`
+and `rubric_template_criteria` (migration 008) and are copied into an
+assignment's rubric by the client; no foreign key links them, so template
+changes never alter an assignment. Migration 008 also adds `retry_count` and
+`last_retried_at` to `evaluation_jobs`.
+
+Deadline rule (`PATCH` assignment): unrestricted until the first submission;
+then extension only while the current deadline has not passed
+(`DEADLINE_CAN_ONLY_BE_EXTENDED`, `DEADLINE_LOCKED_SUBMISSIONS_CLOSED`);
+never after release (`DEADLINE_LOCKED_RESULTS_RELEASED`). When the deadline
+passes with no eligible submission, the student result endpoint reports a
+zero without a release record.
+
+The illustrative route table earlier in this section predates
+implementation; the tables of implemented endpoints are authoritative.
+
+In production the backend can serve the built frontend on the same origin
+(`SERVE_FRONTEND=true`) and must be told how many reverse proxies to trust
+(`TRUST_PROXY_HOPS`). Login attempts are throttled in process memory.
+
 ### Implemented S02 classroom endpoints
 
 The Slice 02 classroom API currently provides:

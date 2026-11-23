@@ -17,6 +17,11 @@ function destroySession(req) {
 
 function createRequireAuthentication(userRepository) {
   return async function requireAuthentication(req, res, next) {
+    // Several routers share the /api/classrooms mount; verify once per request.
+    if (req.authenticatedUser) {
+      return next();
+    }
+
     const userId = req.session && req.session.userId;
     const sessionRole = req.session && req.session.role;
 

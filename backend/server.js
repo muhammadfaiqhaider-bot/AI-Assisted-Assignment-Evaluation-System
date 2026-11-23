@@ -11,6 +11,7 @@ const evaluationRepository = require('./src/repositories/evaluationRepository');
 const { createAiAdapter } = require('./src/services/ai/aiAdapter');
 const { createGeminiAdapter } = require('./src/services/ai/geminiAdapter');
 const { createEvaluationWorker } = require('./src/workers/evaluationWorker');
+const { verifyExtractionDependencies } = require('./src/services/documentExtractionService');
 
 const port = Number(process.env.PORT) || 3000;
 let server;
@@ -21,6 +22,7 @@ const evaluationWorker = createEvaluationWorker({
 });
 
 async function start() {
+  verifyExtractionDependencies();
   const storage = await initializeSubmissionStorage();
   await reconcileOrphans(storage);
   server = app.listen(port, () => {
@@ -55,5 +57,8 @@ async function shutdown() {
   });
 }
 
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection:', reason instanceof Error ? reason.stack : reason);
+});
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);

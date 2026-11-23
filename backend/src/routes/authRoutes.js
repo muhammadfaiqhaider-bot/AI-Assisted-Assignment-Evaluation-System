@@ -5,13 +5,14 @@ const {
   requireCsrfToken,
 } = require('../middleware/requestSecurity');
 
-function createAuthRouter(authController, userRepository, trustedOrigin) {
+function createAuthRouter(authController, userRepository, trustedOrigin, loginLimiter) {
   const router = express.Router();
   const requireAuthentication = createRequireAuthentication(userRepository);
   const validateTrustedOrigin = createTrustedOriginValidator(trustedOrigin);
 
   router.post('/register', validateTrustedOrigin, authController.register);
-  router.post('/login', validateTrustedOrigin, authController.login);
+  const loginGuard = loginLimiter ? [loginLimiter.guard] : [];
+  router.post('/login', validateTrustedOrigin, ...loginGuard, authController.login);
   router.get('/me', requireAuthentication, authController.me);
   router.post(
     '/logout',

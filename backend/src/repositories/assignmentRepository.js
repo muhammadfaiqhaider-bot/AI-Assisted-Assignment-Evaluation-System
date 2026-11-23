@@ -20,7 +20,10 @@ function normalizeAssignment(row, criteria = []) {
     description: row.description,
     deadline: row.deadline instanceof Date ? row.deadline.toISOString() : row.deadline,
     rubricLockedAt: row.rubricLockedAt,
-    totalMarks: rubric.reduce((total, criterion) => total + criterion.maxMark, 0),
+    totalMarks: rubric.reduce(
+      (total, criterion) => total + Math.round(criterion.maxMark * 100),
+      0,
+    ) / 100,
     rubric,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -139,6 +142,41 @@ async function update(id, classroomId, { title, description, deadline, rubric })
     if (rubric !== undefined && locked.rows[0].rubricLockedAt) {
       await client.query('ROLLBACK');
       return { locked: true };
+    }
+
+    // ASG-01: once work depends on the deadline it may only be extended, and
+    // only while submissions are still open. Released results freeze it.
+    const currentDeadline = locked.rows[0].deadline instanceof Date
+      ? locked.rows[0].deadline
+      : new Date(locked.rows[0].deadline);
+    const requestedDeadline = new Date(deadline);
+    if (requestedDeadline.getTime() !== currentDeadline.getTime()) {
+      const state = await client.query(
+        `SELECT a.deadline <= NOW() AS "deadlinePassed",
+                EXISTS (
+                  SELECT 1 FROM submissions s WHERE s.assignment_id = a.id
+                ) AS "hasSubmissions",
+                EXISTS (
+                  SELECT 1 FROM assignment_result_releases r
+                  WHERE r.assignment_id = a.id
+                ) AS "released"
+         FROM assignments a
+         WHERE a.id = $1`,
+        [id],
+      );
+      const { deadlinePassed, hasSubmissions, released } = state.rows[0];
+      let deadlineConflict = null;
+      if (released) {
+        deadlineConflict = 'DEADLINE_LOCKED_RESULTS_RELEASED';
+      } else if (hasSubmissions && deadlinePassed) {
+        deadlineConflict = 'DEADLINE_LOCKED_SUBMISSIONS_CLOSED';
+      } else if (hasSubmissions && requestedDeadline.getTime() < currentDeadline.getTime()) {
+        deadlineConflict = 'DEADLINE_CAN_ONLY_BE_EXTENDED';
+      }
+      if (deadlineConflict) {
+        await client.query('ROLLBACK');
+        return { deadlineConflict };
+      }
     }
 
     const row = locked.rows[0];

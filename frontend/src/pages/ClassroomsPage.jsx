@@ -31,24 +31,104 @@ function AssignmentManager({ classroomId, csrfToken, onError }) {
   const [deadline, setDeadline] = useState('');
   const [rubric, setRubric] = useState([{ name: '', description: '', maxMark: '' }]);
   const [isLoading, setIsLoading] = useState(true);
+  const [templates, setTemplates] = useState([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [templateName, setTemplateName] = useState('');
+  const [templateNotice, setTemplateNotice] = useState('');
 
   async function refresh() {
     const result = await api.listAssignments(classroomId);
     setAssignments(result.assignments);
   }
 
+  async function refreshTemplates() {
+    const result = await api.listRubricTemplates();
+    setTemplates(result.templates);
+    return result.templates;
+  }
+
+  useEffect(() => {
+    let active = true;
+    api.listRubricTemplates()
+      .then((result) => {
+        if (active) setTemplates(result.templates);
+      })
+      .catch((error) => onError(error.message));
+    return () => { active = false; };
+  }, []);
+
+  function currentRubricPayload() {
+    return rubric.map((criterion) => ({
+      name: criterion.name,
+      description: criterion.description,
+      maxMark: Number(criterion.maxMark),
+    }));
+  }
+
+  // FR-20: selecting a template copies its criteria into this form. The
+  // assignment keeps its own copy, so later template changes do not affect it.
+  function applyTemplate(templateId) {
+    setSelectedTemplateId(templateId);
+    setTemplateNotice('');
+    const template = templates.find((item) => item.id === templateId);
+    if (!template) {
+      return;
+    }
+    setRubric(template.criteria.map((criterion) => ({
+      name: criterion.name,
+      description: criterion.description || '',
+      maxMark: String(criterion.maxMark),
+    })));
+  }
+
+  async function runTemplateAction(action, message) {
+    onError('');
+    setTemplateNotice('');
+    try {
+      await action();
+      await refreshTemplates();
+      setTemplateNotice(message);
+    } catch (error) {
+      onError(error.message);
+    }
+  }
+
+  function saveAsTemplate() {
+    return runTemplateAction(async () => {
+      const result = await api.createRubricTemplate(
+        { name: templateName, criteria: currentRubricPayload() },
+        csrfToken,
+      );
+      setSelectedTemplateId(result.template.id);
+      setTemplateName('');
+    }, 'Rubric saved as a template.');
+  }
+
+  function overwriteTemplate() {
+    const template = templates.find((item) => item.id === selectedTemplateId);
+    return runTemplateAction(() => api.updateRubricTemplate(
+      selectedTemplateId,
+      { name: template.name, criteria: currentRubricPayload() },
+      csrfToken,
+    ), 'Template updated. Existing assignments are unchanged.');
+  }
+
+  function deleteTemplate() {
+    if (!window.confirm('Delete this rubric template? Existing assignments are not affected.')) {
+      return undefined;
+    }
+    return runTemplateAction(async () => {
+      await api.deleteRubricTemplate(selectedTemplateId, csrfToken);
+      setSelectedTemplateId('');
+    }, 'Template deleted. Existing assignments are unchanged.');
+  }
+
   useEffect(() => {
     let active = true;
     api.listAssignments(classroomId)
-      .then(async (result) => {
-        const detailedAssignments = await Promise.all(
-          result.assignments.map(async (assignment) => {
-            const details = await api.getAssignment(classroomId, assignment.id);
-            return details.assignment;
-          }),
-        );
+      .then((result) => {
         if (active) {
-          setAssignments(detailedAssignments);
+          setAssignments(result.assignments);
         }
       })
       .catch((error) => onError(error.message))
@@ -120,6 +200,28 @@ function AssignmentManager({ classroomId, csrfToken, onError }) {
           required
         />
         <h4>Rubric</h4>
+        <div className="rubric-row">
+          <select
+            aria-label="Rubric template"
+            value={selectedTemplateId}
+            onChange={(event) => applyTemplate(event.target.value)}
+          >
+            <option value="">Start from a saved template...</option>
+            {templates.map((template) => (
+              <option key={template.id} value={template.id}>{template.name}</option>
+            ))}
+          </select>
+          {selectedTemplateId && (
+            <>
+              <button className="text-button" type="button" onClick={overwriteTemplate}>
+                Update template from this rubric
+              </button>
+              <button className="text-button" type="button" onClick={deleteTemplate}>
+                Delete template
+              </button>
+            </>
+          )}
+        </div>
         {rubric.map((criterion, index) => (
           <div className="rubric-row" key={index}>
             <input
@@ -165,6 +267,24 @@ function AssignmentManager({ classroomId, csrfToken, onError }) {
         >
           Add criterion
         </button>
+        <div className="rubric-row">
+          <input
+            aria-label="New template name"
+            value={templateName}
+            maxLength={100}
+            placeholder="Template name"
+            onChange={(event) => setTemplateName(event.target.value)}
+          />
+          <button
+            className="button button-secondary"
+            type="button"
+            disabled={!templateName.trim()}
+            onClick={saveAsTemplate}
+          >
+            Save rubric as template
+          </button>
+        </div>
+        {templateNotice && <p className="form-success" role="status">{templateNotice}</p>}
         <button className="button" type="submit">Create assignment</button>
       </form>
       {isLoading ? (
@@ -188,22 +308,32 @@ function AssignmentRow({ classroomId, assignment, csrfToken, onRefresh, onError 
   const [title, setTitle] = useState(assignment.title);
   const [description, setDescription] = useState(assignment.description || '');
   const [deadline, setDeadline] = useState('');
+  const [savedDeadline, setSavedDeadline] = useState('');
   const [rubric, setRubric] = useState([]);
+
+  function applyDetails(loaded) {
+    setDetails(loaded);
+    setTitle(loaded.title);
+    setDescription(loaded.description || '');
+    setDeadline(toLocalDateTimeInput(loaded.deadline));
+    setSavedDeadline(toLocalDateTimeInput(loaded.deadline));
+    setRubric(loaded.rubric.map((criterion) => ({
+      name: criterion.name,
+      description: criterion.description || '',
+      maxMark: String(criterion.maxMark),
+    })));
+  }
+
+  async function reloadDetails() {
+    const result = await api.getAssignment(classroomId, assignment.id);
+    applyDetails(result.assignment);
+  }
 
   useEffect(() => {
     let active = true;
     api.getAssignment(classroomId, assignment.id)
       .then((result) => {
-        if (!active) return;
-        setDetails(result.assignment);
-        setTitle(result.assignment.title);
-        setDescription(result.assignment.description || '');
-        setDeadline(toLocalDateTimeInput(result.assignment.deadline));
-        setRubric(result.assignment.rubric.map((criterion) => ({
-          name: criterion.name,
-          description: criterion.description || '',
-          maxMark: String(criterion.maxMark),
-        })));
+        if (active) applyDetails(result.assignment);
       })
       .catch((error) => onError(error.message));
     return () => { active = false; };
@@ -213,14 +343,18 @@ function AssignmentRow({ classroomId, assignment, csrfToken, onRefresh, onError 
     event.preventDefault();
     onError('');
     try {
-      await api.updateAssignment(classroomId, assignment.id, {
-        title,
-        description,
-        deadline: new Date(deadline).toISOString(),
-      }, csrfToken);
+      const changes = { title, description };
+      // Only send the deadline when the teacher actually changed it; the
+      // server restricts deadline changes once submissions exist.
+      if (deadline !== savedDeadline) {
+        changes.deadline = new Date(deadline).toISOString();
+      }
+      await api.updateAssignment(classroomId, assignment.id, changes, csrfToken);
       await onRefresh();
+      await reloadDetails();
     } catch (error) {
       onError(error.message);
+      reloadDetails().catch(() => {});
     }
   }
 
@@ -236,8 +370,10 @@ function AssignmentRow({ classroomId, assignment, csrfToken, onRefresh, onError 
         })),
       }, csrfToken);
       await onRefresh();
+      await reloadDetails();
     } catch (error) {
       onError(error.message);
+      reloadDetails().catch(() => {});
     }
   }
 
@@ -271,6 +407,11 @@ function AssignmentRow({ classroomId, assignment, csrfToken, onRefresh, onError 
               onChange={(event) => setDeadline(event.target.value)}
               required
             />
+            <p className="muted">
+              {details.rubricLockedAt
+                ? 'Submissions have begun: the deadline can only be moved later, and not after it has passed or results are released.'
+                : 'The deadline can be changed freely until the first submission.'}
+            </p>
             <button className="button button-secondary" type="submit">Save details</button>
           </form>
           {details.rubricLockedAt ? (
@@ -353,12 +494,24 @@ function SubmissionPanel({ classroomId, assignmentId, csrfToken, deadline }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [isUploading, setIsUploading] = useState(false);
+  const [versions, setVersions] = useState([]);
+
+  async function refreshVersions() {
+    const result = await api.listMySubmissionVersions(classroomId, assignmentId);
+    setVersions(result.versions);
+  }
 
   useEffect(() => {
     let active = true;
-    api.getMyLatestSubmission(classroomId, assignmentId)
-      .then((result) => {
-        if (active) setSubmission(result.submission);
+    Promise.all([
+      api.getMyLatestSubmission(classroomId, assignmentId),
+      api.listMySubmissionVersions(classroomId, assignmentId),
+    ])
+      .then(([latest, history]) => {
+        if (active) {
+          setSubmission(latest.submission);
+          setVersions(history.versions);
+        }
       })
       .catch((loadError) => {
         if (active) setError(loadError.message);
@@ -385,6 +538,7 @@ function SubmissionPanel({ classroomId, assignmentId, csrfToken, deadline }) {
       setSubmission(result.submission);
       setFile(null);
       setNotice('Submission uploaded successfully.');
+      refreshVersions().catch(() => {});
     } catch (uploadError) {
       setError(uploadError.message);
     } finally {
@@ -392,10 +546,17 @@ function SubmissionPanel({ classroomId, assignmentId, csrfToken, deadline }) {
     }
   }
 
-  async function downloadReceipt() {
-    if (!submission) return;
+  async function downloadReceipt(submissionId) {
     try {
-      await api.downloadSubmissionReceipt(classroomId, assignmentId, submission.id);
+      await api.downloadSubmissionReceipt(classroomId, assignmentId, submissionId);
+    } catch (downloadError) {
+      setError(downloadError.message);
+    }
+  }
+
+  async function downloadOwnFile() {
+    try {
+      await api.downloadSubmission(classroomId, assignmentId, submission.id);
     } catch (downloadError) {
       setError(downloadError.message);
     }
@@ -434,9 +595,28 @@ function SubmissionPanel({ classroomId, assignmentId, csrfToken, deadline }) {
         </form>
       )}
       {submission && (
-        <button className="text-button" type="button" onClick={downloadReceipt}>
-          Download receipt
+        <button className="text-button" type="button" onClick={downloadOwnFile}>
+          Download my submitted file
         </button>
+      )}
+      {versions.length > 0 && (
+        <ul className="member-list">
+          {versions.map((version) => (
+            <li key={version.id}>
+              <span>
+                {version.originalFilename} — {parseUtcTimestamp(version.submittedAt).toLocaleString()}
+                {' '}({version.status === 'accepted' ? 'current' : 'superseded'})
+              </span>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => downloadReceipt(version.id)}
+              >
+                Receipt
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="form-success" role="status">{notice}</p>}
@@ -616,6 +796,10 @@ function StudentResultPanel({ classroomId, assignmentId }) {
         <p className="muted">Loading final result...</p>
       ) : !result.released ? (
         <p className="muted">Final results have not been released.</p>
+      ) : result.resultPending || !result.result ? (
+        <p className="muted" role="status">
+          Your result is being finalised by your teacher. Please check again later.
+        </p>
       ) : result.result.submissionStatus === 'no_submission' ? (
         <p className="muted" role="status">
           No submission was received. Final mark: {result.result.totalFinalMarks}

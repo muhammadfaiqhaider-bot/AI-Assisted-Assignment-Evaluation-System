@@ -96,6 +96,7 @@ function createDocumentExtractor(options = {}) {
       options.extractDocx || extractDocx,
   };
   const maxTextLength = options.maxTextLength || MAX_EXTRACTED_TEXT_LENGTH;
+  const logger = options.logger || console;
 
   return async function extractDocumentText({ buffer, mimeType, originalFilename }) {
     if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length > MAX_DOCUMENT_SIZE) {
@@ -135,6 +136,19 @@ function createDocumentExtractor(options = {}) {
         throw error;
       }
 
+      // Internal diagnostics only: the parser's own message, never document text.
+      const detail = String((error && error.message) || error).slice(0, 300);
+      logger.error(
+        `Document extraction failed for ${mimeType}: ${(error && error.name) || 'Error'}: ${detail}`,
+      );
+
+      if (error && (error.code === 'MODULE_NOT_FOUND' || error.code === 'ERR_MODULE_NOT_FOUND')) {
+        throw new DocumentExtractionError(
+          'EXTRACTION_DEPENDENCY_MISSING',
+          'Document extraction is not installed on the server. Reinstall the backend dependencies, then retry the evaluation.',
+        );
+      }
+
       throw new DocumentExtractionError(
         'DOCUMENT_UNREADABLE',
         'The document could not be read for evaluation.',
@@ -162,6 +176,29 @@ async function readPrivateSubmission(storagePath, expectedSize, expectedHash) {
 
 const extractDocumentText = createDocumentExtractor();
 
+const REQUIRED_EXTRACTION_MODULES = [
+  'pdfjs-dist/legacy/build/pdf.mjs',
+  'mammoth',
+  'word-extractor',
+];
+
+function verifyExtractionDependencies(resolve = require.resolve) {
+  const missing = REQUIRED_EXTRACTION_MODULES.filter((moduleName) => {
+    try {
+      resolve(moduleName);
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  if (missing.length) {
+    throw new Error(
+      `Required document-extraction packages are not installed: ${missing.join(', ')}. `
+      + 'Run "npm ci" in the backend folder and start the server again.',
+    );
+  }
+}
+
 module.exports = {
   DocumentExtractionError,
   MAX_EXTRACTED_TEXT_LENGTH,
@@ -169,4 +206,5 @@ module.exports = {
   extractDocumentText,
   normalizeText,
   readPrivateSubmission,
+  verifyExtractionDependencies,
 };

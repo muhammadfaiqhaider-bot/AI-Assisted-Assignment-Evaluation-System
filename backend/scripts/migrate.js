@@ -13,6 +13,7 @@ async function migrate() {
     '005_create_s05_evaluations.sql',
     '006_create_s06_final_results.sql',
     '007_create_s07_result_releases.sql',
+    '008_create_s08_templates_and_retries.sql',
   ];
 
   for (const migrationName of migrationPaths) {

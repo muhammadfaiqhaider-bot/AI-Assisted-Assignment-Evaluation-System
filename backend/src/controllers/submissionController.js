@@ -1,6 +1,14 @@
 const fs = require('node:fs');
 const HttpError = require('../middleware/httpError');
 
+// RFC 6266: an ASCII fallback plus the exact UTF-8 name for modern browsers.
+function attachmentDisposition(filename) {
+  const fallback = filename.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+  const encoded = encodeURIComponent(filename)
+    .replace(/['()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
 function createSubmissionController(service) {
   return {
     authorizeUploadTarget: async (req, res, next) => {
@@ -35,6 +43,15 @@ function createSubmissionController(service) {
       res.status(200).json({
         submission: submission ? { ...submission, hasReceipt: true } : null,
       });
+    },
+
+    listMyVersions: async (req, res) => {
+      const versions = await service.listMyVersions(
+        req.params.classroomId,
+        req.params.assignmentId,
+        req.authenticatedUser,
+      );
+      res.status(200).json({ versions });
     },
 
     listAssignmentSubmissions: async (req, res) => {
@@ -77,10 +94,7 @@ function createSubmissionController(service) {
 
       res.setHeader('Content-Type', submission.mimeType);
       res.setHeader('Content-Length', submission.fileSizeBytes);
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="${submission.originalFilename.replace(/["\r\n]/g, '_')}"`,
-      );
+      res.setHeader('Content-Disposition', attachmentDisposition(submission.originalFilename));
       res.setHeader('X-Content-Type-Options', 'nosniff');
 
       const stream = fs.createReadStream(storagePath);
@@ -127,3 +141,4 @@ function createSubmissionController(service) {
 }
 
 module.exports = createSubmissionController;
+module.exports.attachmentDisposition = attachmentDisposition;

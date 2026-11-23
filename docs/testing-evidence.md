@@ -1262,3 +1262,56 @@ disposable local database records.
 - NFR-02 performance testing (30 submissions within 30 minutes) was not run.
 - No teammate human review or merge approval is recorded. Keep the S07 work
   on `s07-Final-Results-and-Release` pending review.
+
+## S08 — Integration and final quality (2026-11-23)
+
+- **Environment:** Linux; Node.js v22.23.5; PostgreSQL 16.15 (throwaway local
+  instance); Google Chrome headless for the browser run. Executed by the AI
+  agent; no human-run results are included in this section.
+- **Dependencies:** `npm ci` in `backend` and `frontend` completed from the
+  lockfiles with zero reported vulnerabilities.
+- **Migrations:** `npm run migrate` applied 001–008 to an empty database and
+  again without error.
+- **Full backend command:** `npm run test:backend` — **71 passed, 0 failed,
+  0 skipped** on the freshly migrated database (61 earlier tests plus 10 in
+  `test/s08Workflow.test.js`).
+- **No-database subset:** `npm run test:backend:unit` — 44 passed, 0 failed,
+  12 skipped. Skipped tests are database-backed and are not evidence.
+- **Missing configuration:** `npm run test:backend` with no environment
+  exits with status 1 and an explanatory message.
+- **Frontend build:** `npm run build:frontend` passed (49 modules).
+- **Browser run (scripted, headless):** teacher and student flows against
+  the backend serving `frontend/dist`; all steps passed with no page errors.
+  The only console error was the expected 409 for a refused deadline edit.
+- **Baseline before S08 changes:** after `npm ci`, the unchanged code passed
+  61 of 61; with the stale install delivered in the audit archive it passed
+  59 of 61.
+
+### S08 test cases
+
+| ID | Scenario | Result |
+|---|---|---|
+| S08-E01 | Complete workflow through real `app.js`: registration to student result, with template, CSV, retry and authorisation checks | Pass |
+| S08-E02 | Deadline: free before submissions; earlier date refused after submissions; any change refused after the deadline; any change refused after release | Pass |
+| S08-E03 | Released mark unchanged by refused deadline edits; inconsistent legacy state returns `resultPending`, not HTTP 500 | Pass |
+| S08-E04 | No submissions: student sees zero after the deadline; release still answers `NO_SUBMISSIONS` | Pass |
+| S08-E05 | Rate-limited provider: job re-queued about 30 s later; permanent failure then teacher retry then success; one evaluation per submission | Pass |
+| S08-E06 | Login throttling: sixth attempt 429 with `Retry-After`; other accounts unaffected; unknown and wrong-password responses identical | Pass |
+| S08-E07 | Production cookie: none with `TRUST_PROXY_HOPS=0`; Secure, HttpOnly, SameSite=Lax with `1` | Pass |
+| S08-U01–U06 | Retry delays, Gemini 429 parsing, prompt rules and retryable precision error, extraction logging and dependency check, CSV and filename encoding, filename validation | Pass |
+
+### S08 measurements
+
+See `S08_ENGINEERING_AUDIT.md` section 6. The 30-submission run used a mock
+provider with a fixed 3 s delay; it is not a Gemini measurement.
+
+### S08 limitations
+
+- No live Gemini call was made; no API key was available.
+- NFR-02 against the real provider: Not Run.
+- Real HTTPS host: Not Run.
+- Real legacy `.doc` file: Not Run.
+- The filename a desktop browser saves for a non-ASCII download: Not Run
+  (headless Chrome replaces such names).
+- Human browser walkthrough and human review: Pending.
+

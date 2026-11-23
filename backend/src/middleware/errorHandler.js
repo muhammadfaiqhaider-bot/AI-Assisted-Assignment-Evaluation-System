@@ -9,15 +9,21 @@ function errorHandler(error, req, res, next) {
       ? error.status
       : 500;
   const isExpectedError = statusCode < 500;
-  const code = error.type === 'entity.parse.failed'
-    ? 'INVALID_JSON'
-    : error.code || 'INVALID_REQUEST';
-  const message = error.type === 'entity.parse.failed'
-    ? 'Request body must contain valid JSON.'
-    : error.message;
+  let code = error.code || 'INVALID_REQUEST';
+  let message = error.message;
+  if (error.type === 'entity.parse.failed') {
+    code = 'INVALID_JSON';
+    message = 'Request body must contain valid JSON.';
+  } else if (error.type === 'entity.too.large') {
+    code = 'PAYLOAD_TOO_LARGE';
+    message = 'The request is too large. Shorten the text and try again.';
+  }
 
   if (!isExpectedError) {
-    console.error('Request failed:', error.message);
+    console.error(
+      `Request failed: ${req.method} ${req.originalUrl.split('?')[0]}:`,
+      error.stack || error.message,
+    );
   }
 
   res.status(statusCode).json({

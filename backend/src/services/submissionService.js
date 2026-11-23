@@ -136,6 +136,17 @@ function createSubmissionService(
     return submission ? submissionRepository.toPublicSubmission(submission) : null;
   }
 
+  async function listMyVersions(rawClassroomId, rawAssignmentId, student) {
+    const classroomId = validateId(rawClassroomId, 'Classroom ID');
+    const assignmentId = validateId(rawAssignmentId, 'Assignment ID');
+    await requireVisibleAssignment(student, classroomId, assignmentId);
+    const versions = await repository.listVersions(assignmentId, student.id);
+    return versions.map((version) => ({
+      ...submissionRepository.toPublicSubmission(version),
+      hasReceipt: true,
+    }));
+  }
+
   async function listForTeacher(rawClassroomId, rawAssignmentId, teacher) {
     const classroomId = validateId(rawClassroomId, 'Classroom ID');
     const assignmentId = validateId(rawAssignmentId, 'Assignment ID');
@@ -151,13 +162,18 @@ function createSubmissionService(
     };
   }
 
-  async function authorizeSubmission(rawClassroomId, rawAssignmentId, rawSubmissionId, user) {
+  async function authorizeSubmission(rawClassroomId, rawAssignmentId, rawSubmissionId, user, options = {}) {
     const classroomId = validateId(rawClassroomId, 'Classroom ID');
     const assignmentId = validateId(rawAssignmentId, 'Assignment ID');
     const submissionId = validateId(rawSubmissionId, 'Submission ID');
     await requireVisibleAssignment(user, classroomId, assignmentId);
 
-    const submission = await repository.findEligibleById(submissionId);
+    // FR-09: every accepted version keeps its receipt, so receipts may be
+    // read for superseded versions. File downloads stay limited to the
+    // current eligible version.
+    const submission = options.includeSuperseded
+      ? await repository.findById(submissionId)
+      : await repository.findEligibleById(submissionId);
     if (
       !submission
       || String(submission.assignmentId) !== String(assignmentId)
@@ -191,6 +207,7 @@ function createSubmissionService(
       rawAssignmentId,
       rawSubmissionId,
       user,
+      { includeSuperseded: true },
     );
     const assignment = await assignmentRepository.findById(submission.assignmentId);
     return {
@@ -211,6 +228,7 @@ function createSubmissionService(
     getReceipt,
     getAssignmentTitle,
     getMyLatest,
+    listMyVersions,
     listForTeacher,
     submit,
   };

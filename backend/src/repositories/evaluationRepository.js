@@ -932,7 +932,111 @@ async function completeReview(classroomId, assignmentId, submissionId) {
   }
 }
 
+async function retryEvaluation(classroomId, assignmentId, submissionId) {
+  const client = await database.connect();
+  try {
+    await client.query('BEGIN');
+    const assignment = await client.query(
+      'SELECT id FROM assignments WHERE id = $1 AND classroom_id = $2 FOR UPDATE',
+      [assignmentId, classroomId],
+    );
+    if (!assignment.rows[0]) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+
+    const released = await client.query(
+      'SELECT 1 FROM assignment_result_releases WHERE assignment_id = $1',
+      [assignmentId],
+    );
+    if (released.rows[0]) {
+      await client.query('ROLLBACK');
+      return { type: 'RESULTS_RELEASED' };
+    }
+
+    const submission = await client.query(
+      `SELECT s.id, s.student_id AS "studentId"
+       FROM submissions s
+       JOIN assignments a ON a.id = s.assignment_id
+       WHERE s.id = $1
+         AND s.assignment_id = $2
+         AND s.status = 'accepted'
+         AND s.submitted_at <= a.deadline
+       FOR UPDATE OF s`,
+      [submissionId, assignmentId],
+    );
+    if (!submission.rows[0]) {
+      const exists = await client.query(
+        'SELECT 1 FROM submissions WHERE id = $1 AND assignment_id = $2',
+        [submissionId, assignmentId],
+      );
+      await client.query('ROLLBACK');
+      return exists.rows[0] ? { type: 'SUBMISSION_SUPERSEDED' } : null;
+    }
+
+    const finalResult = await client.query(
+      'SELECT reviewed FROM final_results WHERE submission_id = $1 FOR UPDATE',
+      [submissionId],
+    );
+    if (finalResult.rows[0] && finalResult.rows[0].reviewed) {
+      await client.query('ROLLBACK');
+      return { type: 'ALREADY_REVIEWED' };
+    }
+
+    const job = await client.query(
+      `SELECT id, status, last_error_code AS "errorCode"
+       FROM evaluation_jobs
+       WHERE submission_id = $1
+       FOR UPDATE`,
+      [submissionId],
+    );
+    if (!job.rows[0]) {
+      const inserted = await client.query(
+        `INSERT INTO evaluation_jobs (submission_id, assignment_id, student_id)
+         VALUES ($1, $2, $3)
+         RETURNING id`,
+        [submissionId, assignmentId, submission.rows[0].studentId],
+      );
+      await client.query('COMMIT');
+      return { type: 'QUEUED', jobId: String(inserted.rows[0].id), previousErrorCode: 'JOB_NOT_SCHEDULED' };
+    }
+    if (job.rows[0].status !== 'needs_attention') {
+      await client.query('ROLLBACK');
+      return { type: 'RETRY_NOT_AVAILABLE' };
+    }
+
+    // The same job row is reused (one job per submission); retry_count and
+    // last_retried_at keep the history of teacher-requested retries.
+    await client.query(
+      `UPDATE evaluation_jobs
+       SET status = 'queued',
+           attempt_count = 0,
+           available_at = NOW(),
+           last_error_code = NULL,
+           last_error_message = NULL,
+           completed_at = NULL,
+           retry_count = retry_count + 1,
+           last_retried_at = NOW(),
+           updated_at = NOW()
+       WHERE id = $1`,
+      [job.rows[0].id],
+    );
+    await client.query('COMMIT');
+    return {
+      type: 'QUEUED',
+      jobId: String(job.rows[0].id),
+      previousErrorCode: job.rows[0].errorCode,
+    };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
+  retryEvaluation,
   claimNext,
   complete,
   completeReview,

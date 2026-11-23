@@ -36,6 +36,12 @@ function createEvaluationRouter(controller, userRepository, trustedOrigin) {
     ...teacherWrite,
     controller.completeReview,
   );
+  router.post(
+    '/:classroomId/assignments/:assignmentId/evaluations/:submissionId/retry',
+    requireAuthentication,
+    ...teacherWrite,
+    controller.retryEvaluation,
+  );
 
   return router;
 }

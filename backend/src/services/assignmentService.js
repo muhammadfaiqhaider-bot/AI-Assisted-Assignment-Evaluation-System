@@ -181,6 +181,17 @@ function createAssignmentService(repository, classroomRepository) {
     if (updated.locked) {
       throw new HttpError(409, 'RUBRIC_LOCKED', 'The rubric is locked because submissions have begun.');
     }
+    if (updated.deadlineConflict) {
+      const messages = {
+        DEADLINE_LOCKED_RESULTS_RELEASED:
+          'The deadline cannot be changed after results have been released.',
+        DEADLINE_LOCKED_SUBMISSIONS_CLOSED:
+          'The deadline cannot be changed after it has passed for an assignment with submissions.',
+        DEADLINE_CAN_ONLY_BE_EXTENDED:
+          'Submissions have begun, so the deadline can only be moved later.',
+      };
+      throw new HttpError(409, updated.deadlineConflict, messages[updated.deadlineConflict]);
+    }
     return updated;
   }
 

@@ -27,6 +27,12 @@ function createResultsRouter(controller, userRepository, trustedOrigin) {
     controller.releaseAssignment,
   );
   router.get(
+    '/:classroomId/assignments/:assignmentId/results/export',
+    requireAuthentication,
+    requireTeacher,
+    controller.exportReleasedResults,
+  );
+  router.get(
     '/:classroomId/assignments/:assignmentId/results/me',
     requireAuthentication,
     requireStudent,

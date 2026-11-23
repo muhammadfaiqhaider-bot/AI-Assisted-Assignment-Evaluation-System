@@ -100,9 +100,39 @@ async function findById(submissionId) {
   return normalizeSubmission(result.rows[0]);
 }
 
+async function listVersions(assignmentId, studentId) {
+  const result = await database.query(
+    `SELECT s.id, s.assignment_id AS "assignmentId",
+            s.student_id AS "studentId",
+            s.original_filename AS "originalFilename",
+            s.mime_type AS "mimeType",
+            s.file_size_bytes AS "fileSizeBytes",
+            s.sha256, s.storage_key AS "storageKey",
+            s.status, s.submitted_at AS "submittedAt",
+            s.created_at AS "createdAt"
+     FROM submissions s
+     WHERE s.assignment_id = $1 AND s.student_id = $2
+     ORDER BY s.submitted_at DESC, s.id DESC`,
+    [assignmentId, studentId],
+  );
+  return result.rows.map(normalizeSubmission);
+}
+
 async function listTeacherRoster(classroomId, assignmentId) {
   const result = await database.query(
-    `SELECT u.id AS "studentId",
+    `WITH roster_students AS (
+       SELECT cm.student_id
+       FROM classroom_memberships cm
+       WHERE cm.classroom_id = $1
+       UNION
+       SELECT s.student_id
+       FROM submissions s
+       JOIN assignments a ON a.id = s.assignment_id
+       WHERE s.assignment_id = $2
+         AND s.status = 'accepted'
+         AND s.submitted_at <= a.deadline
+     )
+     SELECT u.id AS "studentId",
             u.email,
             s.id AS "submissionId",
             s.original_filename AS "originalFilename",
@@ -110,16 +140,15 @@ async function listTeacherRoster(classroomId, assignmentId) {
             s.file_size_bytes AS "fileSizeBytes",
             s.submitted_at AS "submittedAt",
             s.status
-     FROM classroom_memberships cm
-     JOIN users u ON u.id = cm.student_id
+     FROM roster_students roster
+     JOIN users u ON u.id = roster.student_id
      LEFT JOIN submissions s
        ON s.assignment_id = $2
-      AND s.student_id = cm.student_id
+      AND s.student_id = roster.student_id
       AND s.status = 'accepted'
       AND s.submitted_at <= (
         SELECT a.deadline FROM assignments a WHERE a.id = $2
       )
-     WHERE cm.classroom_id = $1
      ORDER BY u.email, u.id`,
     [classroomId, assignmentId],
   );
@@ -160,6 +189,7 @@ async function createAcceptedWithTransaction({
 
     const assignment = await client.query(
       `SELECT id, classroom_id AS "classroomId", title, deadline,
+              deadline <= NOW() AS "deadlinePassed",
               rubric_locked_at AS "rubricLockedAt"
        FROM assignments
        WHERE id = $1 AND classroom_id = $2
@@ -185,11 +215,8 @@ async function createAcceptedWithTransaction({
       return { type: 'MEMBERSHIP_NOT_FOUND' };
     }
 
-    const deadline = assignment.rows[0].deadline;
-    const deadlineValue = deadline instanceof Date
-      ? deadline.getTime()
-      : new Date(deadline).getTime();
-    if (deadlineValue <= Date.now()) {
+    // The database clock also stamps submitted_at, so it decides lateness.
+    if (assignment.rows[0].deadlinePassed) {
       await client.query('ROLLBACK');
       return { type: 'DEADLINE_PASSED' };
     }
@@ -301,6 +328,7 @@ module.exports = {
   findAccepted,
   findEligibleById,
   findById,
+  listVersions,
   listTeacherRoster,
   toPublicSubmission,
 };

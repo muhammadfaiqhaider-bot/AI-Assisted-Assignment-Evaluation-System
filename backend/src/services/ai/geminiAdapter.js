@@ -4,6 +4,21 @@ const { buildEvaluationPrompt } = require('./promptBuilder');
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_TIMEOUT_MS = 60000;
 
+function parseRetryAfter(value) {
+  if (typeof value !== 'string' || !value.trim()) {
+    return null;
+  }
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.round(seconds * 1000);
+  }
+  const date = Date.parse(value);
+  if (Number.isNaN(date)) {
+    return null;
+  }
+  return Math.max(0, date - Date.now());
+}
+
 function createGeminiAdapter(options = {}) {
   const apiKey = options.apiKey === undefined
     ? process.env.GEMINI_API_KEY
@@ -70,7 +85,8 @@ function createGeminiAdapter(options = {}) {
                   },
                   required: ['criteria'],
                 },
-                temperature: 0.1,
+                // No sampling parameters: Google's migration guide for the
+                // 3.5/3.6 model family deprecates temperature, top_p and top_k.
               },
             }),
             signal: AbortSignal.timeout(timeoutMs),
@@ -92,16 +108,31 @@ function createGeminiAdapter(options = {}) {
           );
         }
 
-        const retryable = response.status === 408
-          || response.status === 429
-          || response.status >= 500;
-        throw new EvaluationError(
+        const retryAfterMs = parseRetryAfter(
+          response.headers && typeof response.headers.get === 'function'
+            ? response.headers.get('retry-after')
+            : null,
+        );
+        if (response.status === 429) {
+          const rateLimited = new EvaluationError(
+            'AI_RATE_LIMITED',
+            'Gemini rate limit reached. The evaluation will be retried after a delay.',
+            true,
+          );
+          rateLimited.retryAfterMs = retryAfterMs;
+          throw rateLimited;
+        }
+
+        const retryable = response.status === 408 || response.status >= 500;
+        const failure = new EvaluationError(
           retryable ? 'AI_PROVIDER_UNAVAILABLE' : 'AI_PROVIDER_REJECTED',
           retryable
             ? 'Gemini is temporarily unavailable. The evaluation will be retried.'
             : 'Gemini rejected the evaluation request; check the provider configuration.',
           retryable,
         );
+        failure.retryAfterMs = retryable ? retryAfterMs : null;
+        throw failure;
       }
 
       let payload;
@@ -139,4 +170,5 @@ function createGeminiAdapter(options = {}) {
 module.exports = {
   DEFAULT_MODEL,
   createGeminiAdapter,
+  parseRetryAfter,
 };

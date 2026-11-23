@@ -36,6 +36,7 @@ function normalizeFailure(error) {
       code: error.code,
       message: error.message,
       retryable: error.retryable === true,
+      retryAfterMs: Number.isFinite(error.retryAfterMs) ? error.retryAfterMs : null,
     };
   }
 
@@ -54,8 +55,19 @@ function normalizeFailure(error) {
   };
 }
 
-function retryDelay(attemptCount) {
-  return Math.min(300000, 1000 * (2 ** Math.max(0, attemptCount - 1)));
+const MAX_RETRY_DELAY_MS = 600000;
+
+// Provider-supplied Retry-After wins. Rate limits are per minute, so they
+// back off for 30 s, 60 s, ...; other temporary failures use 2 s, 4 s, ...
+function retryDelay(attemptCount, failure = {}) {
+  const exponent = Math.max(0, attemptCount - 1);
+  if (Number.isFinite(failure.retryAfterMs) && failure.retryAfterMs > 0) {
+    return Math.min(MAX_RETRY_DELAY_MS, Math.max(1000, Math.ceil(failure.retryAfterMs)));
+  }
+  if (failure.code === 'AI_RATE_LIMITED') {
+    return Math.min(MAX_RETRY_DELAY_MS, 30000 * (2 ** exponent));
+  }
+  return Math.min(300000, 2000 * (2 ** exponent));
 }
 
 function createEvaluationWorker(options = {}) {
@@ -136,9 +148,11 @@ function createEvaluationWorker(options = {}) {
     } catch (error) {
       const failure = normalizeFailure(error);
       const status = await repository.fail(job, {
-        ...failure,
+        code: failure.code,
+        message: failure.message,
+        retryable: failure.retryable,
         maxAttempts: MAX_ATTEMPTS,
-        retryDelayMs: retryDelay(job.attemptCount),
+        retryDelayMs: retryDelay(job.attemptCount, failure),
       });
 
       if (status === 'queued') {

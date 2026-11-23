@@ -25,7 +25,9 @@ function parseOutput(output) {
 
 function decimalToMinorUnits(value) {
   if (Math.abs(value * 100 - Math.round(value * 100)) > 1e-7) {
-    throw invalidOutput('Suggested marks may have at most two decimal places.');
+    const error = invalidOutput('Suggested marks may have at most two decimal places.');
+    error.retryable = true;
+    throw error;
   }
   return Math.round(value * 100);
 }

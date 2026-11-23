@@ -143,6 +143,14 @@ async function getStudentAssignmentResult(classroomId, assignmentId, studentId) 
     `SELECT a.id AS "assignmentId",
             a.title AS "assignmentTitle",
             release.released_at AS "releasedAt",
+            a.deadline <= NOW() AS "deadlinePassed",
+            NOT EXISTS (
+              SELECT 1
+              FROM submissions s
+              WHERE s.assignment_id = a.id
+                AND s.status = 'accepted'
+                AND s.submitted_at <= a.deadline
+            ) AS "noSubmissions",
             COALESCE((
               SELECT SUM(rc.max_mark)
               FROM rubric_criteria rc
@@ -159,6 +167,24 @@ async function getStudentAssignmentResult(classroomId, assignmentId, studentId) 
     return null;
   }
   if (!assignment.releasedAt) {
+    // RES-01 / FR-10 / FR-11: when the deadline has passed and nobody
+    // submitted, no teacher confirmation is required and every enrolled
+    // student receives zero automatically.
+    if (assignment.deadlinePassed && assignment.noSubmissions) {
+      return {
+        released: true,
+        releasedAt: null,
+        noSubmissions: true,
+        result: {
+          assignmentId: String(assignment.assignmentId),
+          assignmentTitle: assignment.assignmentTitle,
+          submissionStatus: 'no_submission',
+          totalFinalMarks: '0.00',
+          totalMaxMarks: String(assignment.totalMaxMarks),
+          criteria: [],
+        },
+      };
+    }
     return { released: false };
   }
 
@@ -208,7 +234,19 @@ async function getStudentAssignmentResult(classroomId, assignmentId, studentId) 
     [assignmentId, studentId, submission.id],
   );
   if (!finalResult.rows[0]) {
-    throw new Error('Released results are missing a final result for the latest submission.');
+    // Defensive: deadline guards prevent this state, but legacy data must
+    // not crash the student view.
+    console.error(
+      `Released assignment ${assignmentId} has no final result for submission ${submission.id}.`,
+    );
+    return {
+      released: true,
+      releasedAt: assignment.releasedAt instanceof Date
+        ? assignment.releasedAt.toISOString()
+        : assignment.releasedAt,
+      resultPending: true,
+      result: null,
+    };
   }
 
   const criteria = finalResult.rows
@@ -237,7 +275,80 @@ async function getStudentAssignmentResult(classroomId, assignmentId, studentId) 
   };
 }
 
+async function getReleasedResultsForExport(classroomId, assignmentId) {
+  const assignmentResult = await database.query(
+    `SELECT a.id, a.title,
+            release.released_at AS "releasedAt",
+            COALESCE((
+              SELECT SUM(rc.max_mark)
+              FROM rubric_criteria rc
+              WHERE rc.assignment_id = a.id
+            ), 0)::NUMERIC(10, 2) AS "totalMaxMarks"
+     FROM assignments a
+     LEFT JOIN assignment_result_releases release
+       ON release.assignment_id = a.id
+     WHERE a.classroom_id = $1 AND a.id = $2`,
+    [classroomId, assignmentId],
+  );
+  const assignment = assignmentResult.rows[0];
+  if (!assignment) {
+    return null;
+  }
+  if (!assignment.releasedAt) {
+    return { released: false };
+  }
+
+  const rows = await database.query(
+    `WITH roster_students AS (
+       SELECT cm.student_id
+       FROM classroom_memberships cm
+       WHERE cm.classroom_id = $1
+       UNION
+       SELECT s.student_id
+       FROM submissions s
+       JOIN assignments a ON a.id = s.assignment_id
+       WHERE s.assignment_id = $2
+         AND s.status = 'accepted'
+         AND s.submitted_at <= a.deadline
+     )
+     SELECT u.id AS "studentId",
+            u.email,
+            s.id AS "submissionId",
+            fr.total_final_marks AS "totalFinalMarks"
+     FROM roster_students roster
+     JOIN users u ON u.id = roster.student_id
+     LEFT JOIN LATERAL (
+       SELECT candidate.id
+       FROM submissions candidate
+       JOIN assignments a ON a.id = candidate.assignment_id
+       WHERE candidate.assignment_id = $2
+         AND candidate.student_id = roster.student_id
+         AND candidate.status = 'accepted'
+         AND candidate.submitted_at <= a.deadline
+       ORDER BY candidate.submitted_at DESC, candidate.id DESC
+       LIMIT 1
+     ) s ON TRUE
+     LEFT JOIN final_results fr ON fr.submission_id = s.id
+     ORDER BY u.email, u.id`,
+    [classroomId, assignmentId],
+  );
+
+  return {
+    released: true,
+    assignmentId: String(assignment.id),
+    assignmentTitle: assignment.title,
+    totalMaxMarks: String(assignment.totalMaxMarks),
+    students: rows.rows.map((row) => ({
+      studentId: String(row.studentId),
+      email: row.email,
+      submitted: row.submissionId !== null,
+      totalFinalMarks: row.totalFinalMarks === null ? null : String(row.totalFinalMarks),
+    })),
+  };
+}
+
 module.exports = {
+  getReleasedResultsForExport,
   getAssignmentReleaseStatus,
   getStudentAssignmentResult,
   releaseAssignmentResults,

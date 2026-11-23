@@ -535,3 +535,31 @@ is pending; the slice is not accepted or integrated.
 - **Final slice status:** Implementation, automated verification and a local
   browser check are complete; teammate review and merge approval remain
   pending.
+
+## S08 — Integration and Final Quality
+
+- **Date:** 2026-11-23
+- **Responsible group member:** TBD — group confirmation needed.
+- **Requirements and project context loaded:** PRD, architecture, ADRs,
+  plan v13, all source, migrations and tests; the S08 engineering audit.
+- **AI workflow mode:** HITL.
+- **Reason for choosing the mode:** Changes touch marks, deadlines,
+  authentication and release; the project owner made four scope decisions
+  before implementation (recorded in `S08_ENGINEERING_AUDIT.md`).
+- **AI tool used:** Claude (Anthropic).
+- **Important implementation iterations:** inspection-only audit; owner
+  decisions on deadline policy, no-submission zero, receipts and FR-20/FR-21
+  scope; implementation in batches (correctness, reliability, security and
+  submissions, templates and CSV, frontend, deployment and docs), with the
+  full backend suite run after each backend batch.
+- **AI output accepted, revised or rejected:** Pending human review. Nothing
+  was committed or pushed.
+- **Human reviewer's decision and reasoning:** Pending.
+- **Tests performed:** see `testing-evidence.md`, section S08.
+- **Major issues discovered:** see `S08_ENGINEERING_AUDIT.md`.
+- **Plan version used:** v14.
+- **Integration and Git commit/PR reference:** none; uncommitted working
+  tree on `s08-final-slice`.
+- **Final slice status:** Implementation and automated verification
+  complete; live Gemini verification and human review pending.
+

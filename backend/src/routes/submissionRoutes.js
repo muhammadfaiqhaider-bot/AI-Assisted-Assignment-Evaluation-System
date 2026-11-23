@@ -35,6 +35,13 @@ function createSubmissionRouter(controller, userRepository, trustedOrigin) {
   );
 
   router.get(
+    '/:classroomId/assignments/:assignmentId/submissions/me/versions',
+    requireAuthentication,
+    requireStudent,
+    controller.listMyVersions,
+  );
+
+  router.get(
     '/:classroomId/assignments/:assignmentId/submissions',
     requireAuthentication,
     requireTeacher,

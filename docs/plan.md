@@ -1,12 +1,13 @@
 # Development Plan
 
 **Project:** AI-Assisted Rubric-Based Assignment Evaluation System  
-**Plan version:** v13
+**Plan version:** v14
 
-**Position:** S01–S04 implemented; S05 implementation and local smoke test
-complete; S06 implementation and verification merged to `main`; S07
-implementation and automated verification complete on
-`s07-Final-Results-and-Release`; human review is pending
+**Position:** S01–S07 are implemented and on `main` (commit `c71a298`).
+S08 integration and quality work, including FR-20 rubric templates and FR-21
+CSV export, is implemented in the working tree of `s08-final-slice` and is
+not yet committed. Automated verification of S08 is complete; human review of
+S01, S02, S04, S05, S07 and S08, and teammate review of S06, remain pending.
 
 This is the living development plan. Statuses describe actual progress; a
 slice is not complete until implementation, verification and human review
@@ -86,8 +87,8 @@ reveals necessary changes.
 | S04 | Submission Management | Students submit and resubmit supported documents; teachers view and download submissions. | Implementation merged to main; browser/human review pending |
 | S05 | AI Evaluation Pipeline | Selected submissions are extracted locally, evaluated against locked rubrics, and persisted for teacher review. | Implementation and local smoke test complete; human review pending |
 | S06 | Teacher Review | Teachers inspect AI suggestions, explanations and edit marks. | Implementation and automated tests complete; human review pending |
-| S07 | Final Results and Release | Teachers confirm results and students access released marks. | Not Started |
-| S08 | Integration and Final Quality | Complete integration, error handling, testing, documentation and deployment preparation. | Not Started |
+| S07 | Final Results and Release | Teachers confirm results and students access released marks. | Implementation and automated tests complete; on `main`; human review pending |
+| S08 | Integration and Final Quality | Complete integration, error handling, testing, documentation and deployment preparation; rubric templates and CSV export. | Implementation and automated tests complete (uncommitted); human review pending |
 
 ## D. Slice tracking
 
@@ -288,20 +289,23 @@ confirmed by the group.
   The rubric lock is implemented and tested at service level but can only be
   demonstrated end to end once submissions exist.
 
-### S04 — Student Submission
+### S04 — Submission Management
 
-- **Objective:** Allow students to submit supported documents for an
-  assignment before its deadline.
+- **Objective:** Allow students to submit and resubmit supported documents
+  before the deadline; teachers view and download submissions.
 - **Responsible member:** TBD — group confirmation needed.
-- **Acceptance criteria (initial):** Authorized students can submit an
-  accepted file before the deadline; unsupported or late submissions are
-  rejected; files remain private and submission metadata is recorded.
-- **Testing approach:** API and integration tests for access, file
-  validation, deadline handling and metadata persistence.
-- **HITL/AFK decision:** TBD; decide and document before implementation.
-- **Current status:** Not Started.
+- **Acceptance criteria:** Authorized students can submit an accepted PDF,
+  DOC or DOCX file up to 10 MB before the deadline; unsupported, malformed or
+  late submissions are rejected; every accepted version is retained and has a
+  receipt; only the latest version is selected and downloadable; files remain
+  private.
+- **Testing approach:** Upload-validation unit tests and PostgreSQL-backed
+  API tests; see [testing-evidence.md](./testing-evidence.md).
+- **HITL/AFK decision:** HITL.
+- **Current status:** Implemented and merged to `main`; browser and human
+  review pending.
 - **Major dependencies:** S01, S02, S03.
-- **Integration status:** Not Started.
+- **Integration status:** On `main`.
 
 ### S05 — AI Evaluation Pipeline
 
@@ -363,10 +367,8 @@ confirmed by the group.
   `ready_for_review` after changing the configured Gemini model. Human
   review and merge approval remain pending.
 - **Major dependencies:** S03, S04.
-- **Integration status:** Separate `s05-ai-evaluation` branch based on
-  latest `main`; no merge is authorized before review.
-
-### S06 — Teacher Review
+- **Integration status:** The S05 commits are on `main`. No reviewer
+  acceptance is recorded.
 
 ### S06 — Teacher Review
 
@@ -471,38 +473,42 @@ confirmed by the group.
   backend tests pass with PostgreSQL, and the frontend production build
   passes. Human review and merge approval remain pending.
 - **Major dependencies:** S06.
-- **Integration status:** Separate `s07-Final-Results-and-Release` branch;
-  no merge has been requested or made.
+- **Integration status:** Commit `c71a298` is on `main` and `origin/main`.
+  No reviewer acceptance is recorded.
 
 ### S08 — Integration and Final Quality
 
-- **Objective:** Integrate the completed slices and prepare the system for
-  final demonstration/deployment.
+- **Objective:** Resolve the findings of the S08 engineering audit, verify
+  the integrated workflow and prepare the system for demonstration.
 - **Responsible member:** TBD — group confirmation needed.
-- **Acceptance criteria (initial):** Integrated workflows are verified;
-  relevant error handling, testing and documentation are reviewed; agreed
-  deployment preparation is recorded.
-- **Testing approach:** End-to-end and regression tests across integrated
-  workflows; record results and unresolved issues.
-- **HITL/AFK decision:** TBD; decide and document before implementation.
-- **Current status:** Not Started.
+- **Scope decisions (project owner, 2026-11-23):**
+  1. Deadline policy: free edits before the first submission; afterwards
+     extension only while the deadline has not passed; frozen after release.
+  2. When nobody submits, students see zero automatically after the deadline.
+  3. Every submitted version keeps a receipt; file download stays latest-only.
+  4. FR-20 rubric templates and FR-21 CSV export are in scope. The CSV uses
+     the student's email address and account ID.
+- **Acceptance criteria:** see the task checklist in
+  [S08_ENGINEERING_AUDIT.md](./S08_ENGINEERING_AUDIT.md).
+- **Testing approach:** Regression tests per fix and a cross-slice test that
+  drives the real `app.js`; results in
+  [testing-evidence.md](./testing-evidence.md).
+- **HITL/AFK decision:** HITL.
+- **Current status:** Implemented in the working tree of `s08-final-slice`
+  (not committed). 71 backend tests pass with PostgreSQL; frontend build
+  passes; headless-browser smoke run passes. Live Gemini verification and
+  human review remain pending.
 - **Major dependencies:** S01–S07.
-- **Integration status:** Not Started.
+- **Integration status:** Not committed; awaiting project-owner approval.
 
 ## E. Current development position
 
-- S01 implementation is complete; its human review remains pending.
-- S02 implementation is complete and has focused test evidence; database
-  migration/integration verification and human review remain pending.
-- S03 is implemented and merged.
-- S04 is merged to `main`; browser/human review remains pending.
-- S05 implementation and automated verification are complete on
-  `s05-ai-evaluation`, based on latest `main`; reviewer approval and merge
-  remain pending.
-- S06 implementation and automated verification are merged to `main`;
-  human review is pending as a shared project follow-up.
-- S07 implementation and automated verification are complete on
-  `s07-Final-Results-and-Release`; reviewer approval remains pending.
+- S01–S07 are on `main`. Human review is still pending for S01, S02, S04,
+  S05 and S07; S06 has author review at each stage and pending teammate
+  review.
+- S08 changes are uncommitted in the working tree of `s08-final-slice`.
+- A live Gemini run, a 30-submission run against the real provider and a
+  human browser walkthrough remain to be performed.
 
 - Classroom joining now accepts the equivalent local Vite origins
   `localhost:5173` and `127.0.0.1:5173`; the role and CSRF protections remain
@@ -550,3 +556,5 @@ The S06 teacher review implementation status is recorded in
 [plan-v12.md](./plan-history/plan-v12.md). The S07 release implementation
 and verification status is recorded in
 [plan-v13.md](./plan-history/plan-v13.md).
+The S08 audit resolution, scope decisions and corrected slice statuses are
+recorded in [plan-v14.md](./plan-history/plan-v14.md).

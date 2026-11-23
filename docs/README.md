@@ -26,8 +26,10 @@
 - `plan-history/plan-v01.md` — initial pre-S01 plan snapshot; retain it as a
   historical record and create a new versioned snapshot for meaningful plan
   changes.
-- `plan-history/plan-v13.md` — S07 release implementation and verification
-  snapshot; keep earlier plan versions unchanged.
+- `plan-history/plan-v14.md` — S08 audit resolution snapshot; keep earlier
+  plan versions unchanged.
+- `S08_ENGINEERING_AUDIT.md` — S08 audit findings, task checklist and
+  resolution status.
 - `workflow-evidence.md` — AI-native workflow records through S07, including
   implementation iterations, decisions, reviewer status and branch evidence.
 - `testing-evidence.md` — executed test evidence through S07, including
@@ -43,10 +45,8 @@ applying migrations and starting
 the frontend/backend together. Do not commit `backend/.env` or other local
 secrets.
 
-S05 and S06 are implemented and S07 implementation and automated
-verification are complete on `s07-Final-Results-and-Release`. S07 adds
-teacher-controlled assignment result release and student-only final result
-visibility. The S07 implementation is not merged; human review and merge
-approval remain pending. Refer to `plan.md`, `workflow-evidence.md` and
-`testing-evidence.md` for acceptance criteria, review state and actual
-evidence.
+S01–S07 are on `main`. S08 (audit resolution, integration tests, rubric
+templates, CSV export and deployment preparation) is implemented in the
+working tree and awaits human review and commit approval. Refer to `plan.md`,
+`S08_ENGINEERING_AUDIT.md`, `workflow-evidence.md` and `testing-evidence.md`
+for acceptance criteria, review state and actual evidence.

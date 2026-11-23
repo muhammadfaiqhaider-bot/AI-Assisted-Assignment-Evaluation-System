@@ -35,6 +35,15 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  useEffect(() => {
+    function handleExpiredSession() {
+      setUser(null);
+      setCsrfToken(null);
+    }
+    window.addEventListener('auth:expired', handleExpiredSession);
+    return () => window.removeEventListener('auth:expired', handleExpiredSession);
+  }, []);
+
   async function register(credentials) {
     return authApi.register(credentials);
   }
