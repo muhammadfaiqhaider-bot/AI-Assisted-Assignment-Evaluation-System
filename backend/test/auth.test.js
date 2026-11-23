@@ -259,7 +259,7 @@ test('allows the localhost and 127.0.0.1 development origins', () => {
 test('enables Secure cookies in the production configuration', () => {
   const secureSetting = execFileSync(
     process.execPath,
-    ['-e', "process.env.NODE_ENV = 'production'; console.log(require('./src/config/session').cookieOptions.secure)"],
+    ['-e', "process.env.NODE_ENV = 'production'; console.log(String(require('./src/config/session').cookieOptions.secure))"],
     { cwd: path.join(__dirname, '..'), encoding: 'utf8' },
   ).trim();
 
