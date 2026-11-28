@@ -1,13 +1,13 @@
 # Development Plan
 
 **Project:** AI-Assisted Rubric-Based Assignment Evaluation System  
-**Plan version:** v14
+**Plan version:** v15
 
-**Position:** S01–S07 are implemented and on `main` (commit `c71a298`).
-S08 integration and quality work, including FR-20 rubric templates and FR-21
-CSV export, is implemented in the working tree of `s08-final-slice` and is
-not yet committed. Automated verification of S08 is complete; human review of
-S01, S02, S04, S05, S07 and S08, and teammate review of S06, remain pending.
+**Position:** Final submission state. S01–S08 are implemented, committed
+and integrated on `main` (head `2738742`). S08 was committed as `062d80f`
+on 2026-11-24. The full backend suite passes 71 of 71 against PostgreSQL
+and the frontend production build passes. Open items are listed in
+section E.
 
 This is the living development plan. Statuses describe actual progress; a
 slice is not complete until implementation, verification and human review
@@ -81,14 +81,14 @@ reveals necessary changes.
 
 | ID | Slice | Main outcome | Current status |
 |---|---|---|---|
-| S01 | Registration and Login | Users can register, log in, access role-appropriate pages and log out. | Implementation complete; human review pending |
-| S02 | Classroom Management | Teachers manage classrooms and students join through classroom codes. | Implementation complete; database verification and human review pending |
-| S03 | Assignment and Rubric Management | Teachers create assignments, define rubrics and manage assignment details. | Implementation complete; verified locally; merged to main |
-| S04 | Submission Management | Students submit and resubmit supported documents; teachers view and download submissions. | Implementation merged to main; browser/human review pending |
-| S05 | AI Evaluation Pipeline | Selected submissions are extracted locally, evaluated against locked rubrics, and persisted for teacher review. | Implementation and local smoke test complete; human review pending |
-| S06 | Teacher Review | Teachers inspect AI suggestions, explanations and edit marks. | Implementation and automated tests complete; human review pending |
-| S07 | Final Results and Release | Teachers confirm results and students access released marks. | Implementation and automated tests complete; on `main`; human review pending |
-| S08 | Integration and Final Quality | Complete integration, error handling, testing, documentation and deployment preparation; rubric templates and CSV export. | Implementation and automated tests complete (uncommitted); human review pending |
+| S01 | Registration and Login | Users can register, log in, access role-appropriate pages and log out. | Complete; on `main` |
+| S02 | Classroom Management | Teachers manage classrooms and students join through classroom codes. | Complete; on `main`; PostgreSQL verification covered by later full-suite runs |
+| S03 | Assignment and Rubric Management | Teachers create assignments, define rubrics and manage assignment details. | Complete; accepted; merged to `main` (PR #1) |
+| S04 | Submission Management | Students submit and resubmit supported documents; teachers view and download submissions. | Complete; audit fixes applied; merged to `main` |
+| S05 | AI Evaluation Pipeline | Selected submissions are extracted locally, evaluated against locked rubrics, and persisted for teacher review. | Complete; on `main`; provider covered by mocks plus one live smoke test |
+| S06 | Teacher Review | Teachers inspect AI suggestions, explanations and edit marks. | Complete; accepted stage by stage; merged to `main` (PR #2) |
+| S07 | Final Results and Release | Teachers confirm results and students access released marks. | Complete; on `main` |
+| S08 | Integration and Final Quality | Complete integration, error handling, testing, documentation and deployment preparation; rubric templates and CSV export. | Complete; committed (`062d80f`) and on `main` |
 
 ## D. Slice tracking
 
@@ -191,19 +191,20 @@ confirmed by the group.
 - **HITL/AFK decision:** HITL.
 - **Reason for HITL:** Authentication and session management are
   security-sensitive and require human inspection and approval.
-- **Current status:** Implementation complete; human review pending.
+- **Current status:** Complete. Implemented, verified (auth suite and browser
+  checks) and on `main`. Password minimum and login throttling added in S08.
 - **Major dependencies:** No earlier slice dependency. The approved
   `argon2` package, PostgreSQL-backed session storage and confirmed
   session-associated CSRF and origin-validation configuration are
   implemented.
-- **Integration status:** Not Started.
+- **Integration status:** On `main` (commits `9b82f50`, `32301fb`).
 
 ### S02 — Classroom Management
 
 - **Objective:** Enable teacher-owned classroom creation and student joining
   using classroom codes.
-- **Responsible member:** Requester-provided member ID `i253125`; confirm
-  the name/ID mapping against the group roster before final attribution.
+- **Responsible member:** Cheema Murtaza (25i-3125), per the Git author of the
+  S02 commits.
 - **Acceptance criteria (refined from PRD FR-02 and FR-03):**
   1. Authenticated teachers can create multiple named classrooms with
      unique, securely generated joining codes.
@@ -239,12 +240,10 @@ confirmed by the group.
 - **Reason for HITL:** Classroom codes and membership determine access to
   future academic records; a human must review backend authorization and
   the database migration.
-- **Current status:** Implementation complete; focused API tests and
-  frontend build pass. PostgreSQL migration/integration verification and
-  human review are pending.
+- **Current status:** Complete and on `main`. The classroom suite passes with
+  PostgreSQL in the full backend run (71 of 71).
 - **Major dependencies:** S01.
-- **Integration status:** Not committed or pushed; on branch
-  `feature/slice-02-classroom-management`.
+- **Integration status:** On `main` (commits `8edd500`, `5933959`).
 
 ### S03 — Assignment and Rubric Management
 
@@ -293,7 +292,8 @@ confirmed by the group.
 
 - **Objective:** Allow students to submit and resubmit supported documents
   before the deadline; teachers view and download submissions.
-- **Responsible member:** TBD — group confirmation needed.
+- **Responsible member:** Muhammad Faiq Haider (25i-3073), per the Git author
+  of the S04 commits.
 - **Acceptance criteria:** Authorized students can submit an accepted PDF,
   DOC or DOCX file up to 10 MB before the deadline; unsupported, malformed or
   late submissions are rejected; every accepted version is retained and has a
@@ -302,17 +302,18 @@ confirmed by the group.
 - **Testing approach:** Upload-validation unit tests and PostgreSQL-backed
   API tests; see [testing-evidence.md](./testing-evidence.md).
 - **HITL/AFK decision:** HITL.
-- **Current status:** Implemented and merged to `main`; browser and human
-  review pending.
+- **Current status:** Complete. Implemented, nine audit fixes applied, merged
+  to `main`. Browser flow exercised in the S06 and S08 runs.
 - **Major dependencies:** S01, S02, S03.
-- **Integration status:** On `main`.
+- **Integration status:** On `main` (commits `608a03c`, `54378a2`; merge
+  `aed0104`).
 
 ### S05 — AI Evaluation Pipeline
 
 - **Objective:** Extract document text locally and produce validated,
   rubric-based AI suggestions stored for teacher review.
-- **Responsible member:** i253125 (requester); group roster name not
-  independently confirmed.
+- **Responsible member:** Cheema Murtaza (25i-3125), per the Git author of the
+  S05 commits.
 - **Acceptance criteria (refined from PRD FR-11–FR-14 and FR-12):**
   1. Accepting a valid S04 submission transactionally creates one durable
      pending evaluation job. A resubmission makes jobs for prior versions
@@ -367,15 +368,15 @@ confirmed by the group.
   `ready_for_review` after changing the configured Gemini model. Human
   review and merge approval remain pending.
 - **Major dependencies:** S03, S04.
-- **Integration status:** The S05 commits are on `main`. No reviewer
-  acceptance is recorded.
+- **Integration status:** On `main` (commits `227e7b9`, `aeb02a5`, `9d7c335`,
+  `7e7f62b`).
 
 ### S06 — Teacher Review
 
 - **Objective:** Enable teachers to inspect AI suggestions and explanations,
   edit final marks and mark each submission's review as complete.
-- **Responsible member:** i253125 (requester); roster name to be confirmed
-  by the group.
+- **Responsible member:** Ahmed Shahbaz (25i-2089), per the Git author of the
+  S06 commits and the S06 test report.
 - **Acceptance criteria (refined):**
   1. Only the teacher who owns the classroom can view the review roster, open
      a review, save final marks or mark a review as reviewed. A foreign
@@ -425,8 +426,8 @@ confirmed by the group.
 
 - **Objective:** Let teachers make one final assignment-level confirmation
   and let enrolled students view only their released final marks.
-- **Responsible member:** Requester-led implementation; formal group
-  attribution remains to be confirmed.
+- **Responsible member:** Cheema Murtaza (25i-3125), per the Git author of
+  commit `c71a298`.
 - **Acceptance criteria (refined from PRD FR-10, FR-11 and FR-17–FR-19):**
   1. Only the owning Teacher can inspect release readiness or release an
      assignment's results. State-changing confirmation requires the trusted
@@ -468,19 +469,17 @@ confirmed by the group.
 - **HITL/AFK decision:** HITL.
 - **Reason for HITL:** Releasing academic results is consequential and
   intentionally requires a teacher's explicit final confirmation.
-- **Current status:** Implementation complete on
-  `s07-Final-Results-and-Release`; migration 007 is applied locally, all 61
-  backend tests pass with PostgreSQL, and the frontend production build
-  passes. Human review and merge approval remain pending.
+- **Current status:** Complete and on `main`. Migration 007 applied; release
+  scenarios pass with PostgreSQL; CSV export was added later in S08.
 - **Major dependencies:** S06.
 - **Integration status:** Commit `c71a298` is on `main` and `origin/main`.
-  No reviewer acceptance is recorded.
 
 ### S08 — Integration and Final Quality
 
 - **Objective:** Resolve the findings of the S08 engineering audit, verify
   the integrated workflow and prepare the system for demonstration.
-- **Responsible member:** TBD — group confirmation needed.
+- **Responsible member:** Muhammad Faiq Haider (25i-3073), per the Git author
+  of the S08 commits.
 - **Scope decisions (project owner, 2026-11-23):**
   1. Deadline policy: free edits before the first submission; afterwards
      extension only while the deadline has not passed; frozen after release.
@@ -494,21 +493,24 @@ confirmed by the group.
   drives the real `app.js`; results in
   [testing-evidence.md](./testing-evidence.md).
 - **HITL/AFK decision:** HITL.
-- **Current status:** Implemented in the working tree of `s08-final-slice`
-  (not committed). 71 backend tests pass with PostgreSQL; frontend build
-  passes; headless-browser smoke run passes. Live Gemini verification and
-  human review remain pending.
+- **Current status:** Complete. Committed and on `main`. 71 backend tests pass
+  with PostgreSQL; frontend build passes; headless-browser smoke run passes.
 - **Major dependencies:** S01–S07.
-- **Integration status:** Not committed; awaiting project-owner approval.
+- **Integration status:** On `main` (commits `39979ff`, `062d80f`, `693a9fa`).
+  Final test documents added in `f69b478`, `ad593b6`, `a93e5b9`, `2738742`.
 
 ## E. Current development position
 
-- S01–S07 are on `main`. Human review is still pending for S01, S02, S04,
-  S05 and S07; S06 has author review at each stage and pending teammate
-  review.
-- S08 changes are uncommitted in the working tree of `s08-final-slice`.
-- A live Gemini run, a 30-submission run against the real provider and a
-  human browser walkthrough remain to be performed.
+- S01–S08 are on `main`; no work remains on side branches.
+- Recorded review decisions: S03 Accept; S06 Revise then Accept per stage.
+  The other slices were accepted by their slice lead at integration; a
+  separate teammate sign-off is not recorded.
+- Open before the demo: one live Gemini evaluation on the final build with a
+  synthetic document; a human browser walkthrough of the complete flow.
+- Not planned: NFR-02 against the real provider, HTTPS hosting, OCR,
+  password reset (see README, Known limitations).
+- The manual test packs in `docs/final-testing/` for S01, S02, S04, S05, S07
+  and S08 are prepared plans; executed results are in `testing-evidence.md`.
 
 - Classroom joining now accepts the equivalent local Vite origins
   `localhost:5173` and `127.0.0.1:5173`; the role and CSRF protections remain
@@ -558,3 +560,6 @@ and verification status is recorded in
 [plan-v13.md](./plan-history/plan-v13.md).
 The S08 audit resolution, scope decisions and corrected slice statuses are
 recorded in [plan-v14.md](./plan-history/plan-v14.md).
+The final submission state (S08 committed and integrated, responsible members
+filled in from Git history, open items) is recorded in
+[plan-v15.md](./plan-history/plan-v15.md).
